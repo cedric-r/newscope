@@ -10,7 +10,7 @@ server:
   hide_voted: true   # hide liked/disliked articles
 ```
 
-Both options default to `false`. Restart newscope after changing them.
+Both options default to `false`. They can also be toggled at runtime in **Settings → Preferences → Article Visibility**; changes apply immediately and are persisted in the `settings` table (`hide_read` / `hide_voted`). A value saved there takes precedence over `config.yml`; when no saved value exists, the config file default is used. Editing `config.yml` alone still requires a restart.
 
 | Option | Default | What it does |
 | :-- | :-- | :-- |
@@ -27,6 +27,10 @@ An article is marked read when:
 - it is included in a **Mark All Read** action.
 
 The read state is stored in `items.read_at` as a UTC timestamp. Marking it unread again sets `read_at` to `NULL`. Read state is recorded even while `server.hide_read` is `false`; enabling the option later hides articles that were already opened. The classic RSS feed endpoints do not mark articles read — they only exclude articles read through the UI/API when the option is enabled.
+
+## Settings UI
+
+The **Settings → Preferences** tab includes an **Article Visibility** section with toggles for **Hide read articles** and **Hide voted articles**. Each toggle writes the persisted runtime setting through `POST /api/v1/settings/hide-read` or `POST /api/v1/settings/hide-voted` and refreshes the section via HTMX. The Configuration tab shows the effective values alongside the other config values.
 
 ## UI controls
 
@@ -82,4 +86,4 @@ For `POST /api/v1/articles/read-all`, all filter fields are optional:
 
 `items` gains a nullable `read_at DATETIME` column and an `idx_items_read_at` index. Existing databases are migrated automatically on startup in a single immediate schema transaction (`ALTER TABLE items ADD COLUMN read_at DATETIME`), so concurrent startups can safely run the migration. Vote state reuses the existing `items.user_feedback` / `feedback_at` columns. Read-state-only updates skip the FTS reindex and `updated_at` timestamp triggers.
 
-Disabling an option and restarting exposes the stored items again; nothing is deleted. Normal cleanup rules still apply (low-score articles older than `schedule.cleanup_age` can be removed, while articles with user feedback are preserved).
+Disabling an option (in Settings → Preferences or via `config.yml` + restart) exposes the stored items again; nothing is deleted. Normal cleanup rules still apply (low-score articles older than `schedule.cleanup_age` can be removed, while articles with user feedback are preserved).

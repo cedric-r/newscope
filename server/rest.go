@@ -65,14 +65,13 @@ func (s *Server) markAllReadHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	cfg := s.config.GetFullConfig()
 	filter := &domain.ItemFilter{
 		MinScore:      minScore,
 		Topic:         r.FormValue("topic"),
 		FeedName:      r.FormValue("feed"),
 		ShowLikedOnly: r.FormValue("liked") == "true" || r.FormValue("liked") == "on",
-		HideRead:      cfg.Server.HideRead,
-		HideVoted:     cfg.Server.HideVoted,
+		HideRead:      s.hideReadEnabled(),
+		HideVoted:     s.hideVotedEnabled(),
 	}
 
 	count, err := s.db.MarkAllRead(r.Context(), filter)
@@ -149,7 +148,7 @@ func (s *Server) feedbackHandler(w http.ResponseWriter, r *http.Request) {
 	if r.Header.Get("HX-Request") == "true" {
 		// remove the card when it no longer meets the score threshold, or when
 		// the hide_voted option is enabled
-		hideVoted := s.config.GetFullConfig().Server.HideVoted
+		hideVoted := s.hideVotedEnabled()
 		if article.GetRelevanceScore() < minScore || hideVoted {
 			// return empty response to remove the article from the list
 			w.WriteHeader(http.StatusOK)

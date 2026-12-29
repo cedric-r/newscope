@@ -20,8 +20,8 @@ In addition to intelligent feed curation, newscope provides:
 - Modern web UI with multiple view modes
 - Real-time feed updates
 - Full-text search with partial word matching
-- Optional hide-once-read mode (`server.hide_read`): read articles are hidden from lists, search and RSS, with per-article **Mark Read** and page-level **Mark All Read** buttons
-- Optional hide-voted mode (`server.hide_voted`): liked and disliked articles are hidden from lists, search and RSS (the Liked filter still shows liked articles)
+- Optional hide-once-read mode (`server.hide_read`, toggleable in Settings): read articles are hidden from lists, search and RSS, with per-article **Mark Read** and page-level **Mark All Read** buttons
+- Optional hide-voted mode (`server.hide_voted`, toggleable in Settings): liked and disliked articles are hidden from lists, search and RSS (the Liked filter still shows liked articles)
 
 ## Basic Usage
 
@@ -256,7 +256,7 @@ Both options default to `false` and are independent:
   - the card disappears from the list immediately after it is marked read.
 - `server.hide_voted` hides articles after they receive a like or dislike. The **★ Liked** filter overrides this option, so you can still review liked articles.
 
-Read and voted items remain in the database (`items.read_at` and `items.user_feedback`); set an option back to `false` and restart newscope to display them again. See [docs/hide-read-and-voted.md](docs/hide-read-and-voted.md) for details, API examples and database notes.
+Read and voted items remain in the database (`items.read_at` and `items.user_feedback`); disable the option in **Settings → Preferences → Article Visibility** (or set it back to `false` in `config.yml` and restart) to display them again. Runtime settings toggled in the Settings page are persisted in the database and apply immediately. See [docs/hide-read-and-voted.md](docs/hide-read-and-voted.md) for details, API examples and database notes.
 
 ## Web Interface
 

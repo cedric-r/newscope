@@ -17,4 +17,6 @@ const (
 	SettingLastSummaryFeedbackCount    = "last_summary_feedback_count"
 	SettingPreferenceSummaryEnabled    = "preference_summary_enabled"
 	SettingPreferenceSummaryLastUpdate = "preference_summary_last_update"
+	SettingHideRead                    = "hide_read"
+	SettingHideVoted                   = "hide_voted"
 )

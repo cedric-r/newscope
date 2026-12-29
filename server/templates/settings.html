@@ -24,6 +24,7 @@
     <!-- Preferences Tab (placed first for CSS sibling selector) -->
     <div id="preferences-tab" class="settings-tab-content" role="tabpanel" aria-labelledby="preferences-tab-button">
         <div class="settings-group">
+            {{template "visibility-settings" .}}
             <div class="settings-section">
                 <div class="section-header">
                     <i class="fas fa-tags"></i>
@@ -127,7 +128,7 @@
     <div id="config-tab" class="settings-tab-content" role="tabpanel" aria-labelledby="config-tab-button">
         <div class="alert alert-info">
             <i class="fas fa-info-circle"></i>
-            <span>These settings are loaded from <code>config.yml</code> at startup. To modify them, edit the configuration file and restart the server.</span>
+            <span>These settings are loaded from <code>config.yml</code> at startup. Article visibility can also be changed at runtime in the <a href="#preferences-tab">Preferences</a> tab.</span>
         </div>
 
         <div class="settings-group">
@@ -174,11 +175,11 @@
                 </div>
                 <div class="setting-item">
                     <label>Hide Read Articles</label>
-                    <span class="setting-value {{if .Config.Server.HideRead}}text-success{{else}}text-muted{{end}}">{{if .Config.Server.HideRead}}<i class="fas fa-check"></i> Enabled{{else}}<i class="fas fa-times"></i> Disabled{{end}}</span>
+                    <span class="setting-value {{if .HideRead}}text-success{{else}}text-muted{{end}}">{{if .HideRead}}<i class="fas fa-check"></i> Enabled{{else}}<i class="fas fa-times"></i> Disabled{{end}}</span>
                 </div>
                 <div class="setting-item">
                     <label>Hide Voted Articles</label>
-                    <span class="setting-value {{if .Config.Server.HideVoted}}text-success{{else}}text-muted{{end}}">{{if .Config.Server.HideVoted}}<i class="fas fa-check"></i> Enabled{{else}}<i class="fas fa-times"></i> Disabled{{end}}</span>
+                    <span class="setting-value {{if .HideVoted}}text-success{{else}}text-muted{{end}}">{{if .HideVoted}}<i class="fas fa-check"></i> Enabled{{else}}<i class="fas fa-times"></i> Disabled{{end}}</span>
                 </div>
             </div>
         </div>

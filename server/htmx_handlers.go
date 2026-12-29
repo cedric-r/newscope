@@ -141,8 +141,8 @@ func (s *Server) articlesHandler(w http.ResponseWriter, r *http.Request) {
 		sortBy = "published" // default sort
 	}
 	showLikedOnly := r.URL.Query().Get("liked") == "true" || r.URL.Query().Get("liked") == "on"
-	hideRead := s.config.GetFullConfig().Server.HideRead
-	hideVoted := s.config.GetFullConfig().Server.HideVoted
+	hideRead := s.hideReadEnabled()
+	hideVoted := s.hideVotedEnabled()
 
 	// get page parameter
 	page := 1
@@ -403,6 +403,8 @@ func (s *Server) settingsHandler(w http.ResponseWriter, r *http.Request) {
 		Config          *config.Config
 		Version         string
 		Debug           bool
+		HideRead        bool
+		HideVoted       bool
 		PreferredTopics []string
 		AvoidedTopics   []string
 		AvailableTopics []string
@@ -414,6 +416,8 @@ func (s *Server) settingsHandler(w http.ResponseWriter, r *http.Request) {
 		Config:          cfg,
 		Version:         s.version,
 		Debug:           s.debug,
+		HideRead:        s.hideReadEnabled(),
+		HideVoted:       s.hideVotedEnabled(),
 		PreferredTopics: preferredTopics,
 		AvoidedTopics:   avoidedTopics,
 		AvailableTopics: availableTopics,
@@ -557,7 +561,7 @@ func (s *Server) renderPage(w http.ResponseWriter, templateName string, data any
 
 // renderArticleCard renders a single article card as HTML
 func (s *Server) renderArticleCard(w http.ResponseWriter, article *domain.ClassifiedItem) {
-	article.HideRead = s.config.GetFullConfig().Server.HideRead
+	article.HideRead = s.hideReadEnabled()
 	if err := s.templates.ExecuteTemplate(w, "article-card.html", article); err != nil {
 		s.respondWithError(w, http.StatusInternalServerError, "Failed to render article", err)
 		return
@@ -886,8 +890,8 @@ func (s *Server) searchHandler(w http.ResponseWriter, r *http.Request) {
 		sortBy = "published" // default to date sort, same as articles page
 	}
 	showLikedOnly := r.URL.Query().Get("liked") == "true" || r.URL.Query().Get("liked") == "on"
-	hideRead := s.config.GetFullConfig().Server.HideRead
-	hideVoted := s.config.GetFullConfig().Server.HideVoted
+	hideRead := s.hideReadEnabled()
+	hideVoted := s.hideVotedEnabled()
 
 	// get page parameter
 	page := 1

@@ -61,6 +61,10 @@ type Server struct {
 	templates     *template.Template
 	pageTemplates map[string]*template.Template
 	router        *routegroup.Bundle
+
+	visibilityMu sync.RWMutex
+	hideRead     bool
+	hideVoted    bool
 }
 
 // Database interface for server operations
@@ -222,7 +226,8 @@ func New(cfg ConfigProvider, database Database, scheduler Scheduler, version str
 		"templates/topic-tags.html",
 		"templates/topic-dropdowns.html",
 		"templates/controls.html",
-		"templates/preference-summary.html")
+		"templates/preference-summary.html",
+		"templates/visibility-settings.html")
 	if err != nil {
 		log.Printf("[WARN] failed to parse templates: %v", err)
 	}
@@ -238,12 +243,21 @@ func New(cfg ConfigProvider, database Database, scheduler Scheduler, version str
 			"templates/"+pageName,
 			"templates/article-card.html",
 			"templates/feed-card.html",
-			"templates/pagination.html")
+			"templates/pagination.html",
+			"templates/visibility-settings.html")
 		if err != nil {
 			log.Printf("[WARN] failed to parse %s: %v", pageName, err)
 			continue
 		}
 		pageTemplates[pageName] = tmpl
+	}
+
+	hideRead, hideVoted := false, false
+	if cfg != nil {
+		if full := cfg.GetFullConfig(); full != nil {
+			hideRead = full.Server.HideRead
+			hideVoted = full.Server.HideVoted
+		}
 	}
 
 	s := &Server{
@@ -255,6 +269,8 @@ func New(cfg ConfigProvider, database Database, scheduler Scheduler, version str
 		router:        routegroup.New(http.NewServeMux()),
 		templates:     templates,
 		pageTemplates: pageTemplates,
+		hideRead:      hideRead,
+		hideVoted:     hideVoted,
 	}
 
 	s.setupMiddleware()
@@ -476,6 +492,10 @@ func (s *Server) setupRoutes() {
 		r.HandleFunc("POST /preferences/save", s.preferenceSaveHandler)
 		r.HandleFunc("DELETE /preferences/reset", s.preferenceResetHandler)
 		r.HandleFunc("POST /preferences/toggle", s.preferenceToggleHandler)
+
+		// runtime article visibility settings
+		r.HandleFunc("POST /settings/hide-read", s.hideReadToggleHandler)
+		r.HandleFunc("POST /settings/hide-voted", s.hideVotedToggleHandler)
 	})
 
 	// RSS routes

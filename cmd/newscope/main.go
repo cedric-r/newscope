@@ -154,6 +154,7 @@ func run(ctx context.Context, opts Opts) error {
 	// setup and run server with repository adapter
 	repoAdapter := server.NewRepositoryAdapter(repos)
 	srv := server.New(cfg, repoAdapter, sched, revision, opts.Debug)
+	srv.LoadVisibilitySettings(ctx)
 	if err := srv.Run(ctx); err != nil {
 		return fmt.Errorf("server failed: %w", err)
 	}

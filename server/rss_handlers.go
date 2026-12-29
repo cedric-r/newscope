@@ -40,8 +40,8 @@ func (s *Server) rssHandler(w http.ResponseWriter, r *http.Request) {
 		Topic:     topic,
 		SortBy:    "published",
 		Limit:     defaultRSSLimit,
-		HideRead:  cfg.Server.HideRead,
-		HideVoted: cfg.Server.HideVoted,
+		HideRead:  s.hideReadEnabled(),
+		HideVoted: s.hideVotedEnabled(),
 	})
 	if err != nil {
 		log.Printf("[ERROR] failed to get items for RSS: %v", err)
