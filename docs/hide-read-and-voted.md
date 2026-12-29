@@ -1,6 +1,6 @@
-# Hide Read, Hide Voted and Hide Visited Modes
+# Hide Read, Hide Voted, Hide Visited and Mark Read Visited Modes
 
-Newscope can hide articles that have already been read, voted on, or visited (clicked). All filters are opt-in, independent, and only affect display — the articles stay in the SQLite database.
+Newscope can hide articles that have already been read, voted on, or visited (clicked). The three `hide_*` filters are opt-in, independent, and only affect display — the articles stay in the SQLite database. `mark_read_visited` controls whether visiting an article also records it as read.
 
 ## Configuration
 
@@ -9,7 +9,7 @@ server:
   hide_read: true        # hide articles after they are marked/recorded read
   hide_voted: true       # hide liked/disliked articles
   hide_visited: true     # hide articles after their title/Show Content is clicked
-  mark_read_visited: true # mark clicked/visited articles as read automatically
+  mark_read_visited: true  # mark clicked/visited articles as read automatically
 ```
 
 The three `hide_*` options default to `false`; `mark_read_visited` defaults to `true`. They can also be toggled at runtime in **Settings → Preferences → Article Visibility**; changes apply immediately and are persisted in the `settings` table (`hide_read` / `hide_voted` / `hide_visited` / `mark_read_visited`). A value saved there takes precedence over `config.yml`; when no saved value exists, the config file default is used. Editing `config.yml` alone still requires a restart.
@@ -25,28 +25,27 @@ The three `hide_*` options default to `false`; `mark_read_visited` defaults to `
 
 An article is marked read when:
 
-- its title link is opened;
-- its in-app **Show Content** button is used;
 - its **Mark Read** button is clicked;
-- it is included in a **Mark All Read** action.
+- it is included in a **Mark All Read** action;
+- its title link is opened or its in-app **Show Content** button is used **and** `server.mark_read_visited` is enabled (the default).
 
-An article is marked **visited** separately when its title link is opened or its **Show Content** button is used. Clicking **Mark Read** or using **Mark All Read** records read state but does not mark the article visited. When `mark_read_visited` is enabled (default), the visit handler also marks the article read; when disabled, visiting alone does not set `read_at`.
+An article is marked **visited** separately when its title link is opened or its **Show Content** button is used. Clicking **Mark Read** or using **Mark All Read** records read state but does not mark the article visited. When `mark_read_visited` is enabled, the visit handler also calls `MarkItemRead` and sets `read_at`; when it is disabled, visiting records only `visited_at` and leaves `read_at` unchanged, so a visited article is not considered read.
 
 The read state is stored in `items.read_at` as a UTC timestamp. Marking it unread again sets `read_at` to `NULL`. Read state is recorded even while `server.hide_read` is `false`; enabling the option later hides articles that were already opened. The classic RSS feed endpoints do not mark articles read — they only exclude articles read through the UI/API when the option is enabled.
 
 ## Settings UI
 
-The **Settings → Preferences** tab includes an **Article Visibility** section with toggles for **Hide read articles** and **Hide voted articles**. Each toggle writes the persisted runtime setting through `POST /api/v1/settings/hide-read` or `POST /api/v1/settings/hide-voted` and refreshes the section via HTMX. The Configuration tab shows the effective values alongside the other config values.
+The **Settings → Preferences** tab includes an **Article Visibility** section with toggles for **Hide read articles**, **Hide voted articles**, **Hide visited articles** and **Mark visited articles as read**. Each toggle writes the persisted runtime setting through `POST /api/v1/settings/hide-read`, `POST /api/v1/settings/hide-voted`, `POST /api/v1/settings/hide-visited` or `POST /api/v1/settings/mark-read-visited` and refreshes the section via HTMX. When no value has been saved in the `settings` table, the effective value comes from `config.yml` (with `mark_read_visited` defaulting to `true`). The Configuration tab shows the effective values alongside the other config values.
 
 ## UI controls
 
 ### Mark Read
 
-Each article card (expanded and condensed views) always includes a **Mark Read** button, regardless of `server.hide_read`. Clicking it calls `POST /api/v1/articles/{id}/read` through HTMX. When `server.hide_read` is enabled, the handler returns an empty `200` response so HTMX removes the card from the current list; when it is disabled the card stays in place and refreshes with a read marker. With `server.hide_read` enabled the card is also removed immediately when the title link or **Show Content** is clicked.
+Each article card (expanded and condensed views) always includes a **Mark Read** button, regardless of `server.hide_read`. Clicking it calls `POST /api/v1/articles/{id}/read` through HTMX. When `server.hide_read` is enabled, the handler returns an empty `200` response so HTMX removes the card from the current list; when it is disabled the card stays in place and refreshes with a read marker. Clicking a title link or **Show Content** removes the card immediately when `hide_visited` is enabled, or when both `hide_read` and `mark_read_visited` are enabled (the visit marks the article read).
 
-### Hide Visited
+### Hide Visited and Mark Read Visited
 
-When `server.hide_visited: true`, articles with a non-null `items.visited_at` are excluded from lists, search, dropdown counts and RSS, and clicking a title link or **Show Content** removes the card immediately. When it is disabled, clicking still records the visit but leaves the card visible. Read and visited state are independent: `hide_read` hides articles that were marked/recorded read, while `hide_visited` hides only articles that were actually opened. If `mark_read_visited` is off, clicking an article does not make it read, so `hide_read` alone will keep it visible.
+When `server.hide_visited: true`, articles with a non-null `items.visited_at` are excluded from lists, search, dropdown counts and RSS, and clicking a title link or **Show Content** removes the card immediately. When it is disabled, clicking still records the visit but leaves the card visible. Read and visited state are independent: `hide_read` hides articles that were marked/recorded read, while `hide_visited` hides only articles that were actually opened. With `mark_read_visited` on (default), the visit also marks the article read; with it off, clicking an article sets only `visited_at` and leaves `read_at` unchanged, so `hide_read` alone keeps the clicked article visible.
 
 ### Mark All Read
 
@@ -81,11 +80,17 @@ curl -X POST http://localhost:8080/api/v1/articles/42/read
 # mark it unread again
 curl -X DELETE http://localhost:8080/api/v1/articles/42/read
 
-# mark visited (records that the article was clicked)
+# mark visited (records that the article was clicked; when mark_read_visited is on, also marks it read)
 curl -X POST http://localhost:8080/api/v1/articles/42/visit
 
 # clear visited state
 curl -X DELETE http://localhost:8080/api/v1/articles/42/visit
+
+# runtime visibility settings (persisted in the settings table)
+curl -X POST http://localhost:8080/api/v1/settings/hide-read
+curl -X POST http://localhost:8080/api/v1/settings/hide-voted
+curl -X POST http://localhost:8080/api/v1/settings/hide-visited
+curl -X POST http://localhost:8080/api/v1/settings/mark-read-visited
 
 # mark all unread articles matching filters as read
 curl -X POST http://localhost:8080/api/v1/articles/read-all \

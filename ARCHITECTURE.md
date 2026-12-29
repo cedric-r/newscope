@@ -233,21 +233,50 @@ Items to process → Channel → Workers → Extract & Classify → Database
    - Shows feedback state (or returns empty HTML to remove it when server.hide_voted is enabled)
 ```
 
+### When you click an article title or Show Content:
+
+```
+1. The client records the visit with POST /api/v1/articles/{id}/visit
+   - Server runs MarkItemVisited, setting items.visited_at
+   - If server.mark_read_visited (default true) is effectively enabled, the
+     same handler also runs MarkItemRead, setting items.read_at
+   - With mark_read_visited off, read_at is left unchanged: visiting does not
+     make the article read
+
+2. When hide_visited is effectively enabled (or hide_read is enabled together
+   with mark_read_visited), the card is removed from the current list
+```
+
 ### When you mark an article read:
 
 ```
-1. Opening a title link, Show Content, or the Mark Read button calls POST /api/v1/articles/{id}/read
+1. The Mark Read button calls POST /api/v1/articles/{id}/read
+   (Mark All Read calls POST /api/v1/articles/read-all)
 
 2. Server runs MarkItemRead
-   - Sets items.read_at or items.visited_at = datetime('now')
+   - Sets items.read_at = datetime('now')
+   - Mark Read records read state without marking the article visited
 
-3. When server.hide_read is enabled
+3. When server.hide_read is effectively enabled
    - Read articles are excluded from list, count, search and RSS queries
    - HTMX receives an empty 200 response so the card disappears from the current list
 
 4. Mark All Read (POST /api/v1/articles/read-all) applies MarkAllRead
    - Uses the current score/topic/feed/liked filters
    - Marks matching unread articles across all pages and returns {"marked": N}
+```
+
+### Runtime Article Visibility settings:
+
+```
+Settings → Preferences → Article Visibility toggles call
+POST /api/v1/settings/{hide-read,hide-voted,hide-visited,mark-read-visited}.
+
+Each toggle writes the key to the settings table (hide_read, hide_voted,
+hide_visited, mark_read_visited) and updates the in-memory effective value
+under the server visibility mutex. On startup LoadVisibilitySettings reads the
+settings table and overrides config.yml defaults when a value is present;
+effective values are consulted by every list, count, search, RSS and visit path.
 ```
 
 ## Common Development Tasks

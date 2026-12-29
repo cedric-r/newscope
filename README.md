@@ -249,9 +249,9 @@ extraction:
 
 With `extraction.enabled: false` articles are classified from the content provided by the feed itself, and the manual "extract content" action on an article reports that extraction is disabled.
 
-### Hide Read, Hide Voted and Hide Visited Modes
+### Hide Read, Hide Voted, Hide Visited and Mark Read Visited Modes
 
-All three options default to `false` and are independent:
+The three `hide_*` options default to `false` and are independent; `mark_read_visited` defaults to `true`.
 
 - `server.hide_read` records when an article is read (opening its title link or showing its content in-app). Each article card always shows a **Mark Read** button; when `server.hide_read` is enabled:
   - read articles are excluded from the article list, search results and generated RSS feeds;
@@ -260,7 +260,8 @@ All three options default to `false` and are independent:
   - when disabled, clicking **Mark Read** records the read state but keeps the card visible with a read marker.
 - `server.hide_voted` hides articles after they receive a like or dislike. The **★ Liked** filter overrides this option, so you can still review liked articles.
 - `server.hide_visited` hides articles after their title link or **Show Content** is clicked. Clicking records `items.visited_at`; using Mark Read or Mark All Read records read state without marking the article visited.
-- `server.mark_read_visited` (default `true`) controls whether clicking/visiting also marks the article read. When off, visiting records only `visited_at` and leaves `read_at` untouched.
+- `server.mark_read_visited` (default `true`) controls whether clicking/visiting also marks the article read. When off, visiting records only `visited_at` and leaves `read_at` untouched; a visited article is then not considered read, so `hide_read` alone keeps it visible.
+- All four options can be toggled at runtime in **Settings → Preferences → Article Visibility** (Hide read articles, Hide voted articles, Hide visited articles, Mark visited articles as read), persisted in the `settings` table (`hide_read`, `hide_voted`, `hide_visited`, `mark_read_visited`).
 
 Read and voted items remain in the database (`items.read_at` and `items.user_feedback`); disable the option in **Settings → Preferences → Article Visibility** (or set it back to `false` in `config.yml` and restart) to display them again. Runtime settings toggled in the Settings page are persisted in the database and apply immediately. See [docs/hide-read-and-voted.md](docs/hide-read-and-voted.md) for details, API examples and database notes.
 
@@ -399,6 +400,9 @@ llm:
 - `POST /api/v1/articles/{id}/read` - Mark an article as read (HTMX requests receive an empty 200 to remove the card; other requests receive 204)
 - `DELETE /api/v1/articles/{id}/read` - Mark an article as unread
 - `POST /api/v1/articles/read-all` - Mark all matching unread articles read; form/query filters: `score`, `topic`, `feed`, `liked`; returns `{"marked": N}`
+- `POST /api/v1/articles/{id}/visit` - Mark an article visited (also marks read when `mark_read_visited` is enabled); HTMX gets an empty 200 when the card should be removed, otherwise 204
+- `DELETE /api/v1/articles/{id}/visit` - Clear visited state
+- `POST /api/v1/settings/hide-read` | `hide-voted` | `hide-visited` | `mark-read-visited` - Toggle and persist runtime Article Visibility settings
 
 ### Feed Management
 
