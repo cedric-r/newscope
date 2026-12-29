@@ -20,7 +20,8 @@ In addition to intelligent feed curation, newscope provides:
 - Modern web UI with multiple view modes
 - Real-time feed updates
 - Full-text search with partial word matching
-- Optional hide-once-read mode: opening an article marks it read and hides it from lists, search and RSS
+- Optional hide-once-read mode (`server.hide_read`): read articles are hidden from lists, search and RSS, with per-article **Mark Read** and page-level **Mark All Read** buttons
+- Optional hide-voted mode (`server.hide_voted`): liked and disliked articles are hidden from lists, search and RSS (the Liked filter still shows liked articles)
 
 ## Basic Usage
 
@@ -201,8 +202,8 @@ Create `config.yml`:
 server:
   listen: ":8080"
   base_url: "http://localhost:8080"  # Change for production
-  hide_read: false                  # Set true to mark articles read on open and hide them
-  hide_voted: false                 # Set true to hide articles after like/dislike feedback
+  hide_read: false                  # Hide read articles and show Mark Read controls
+  hide_voted: false                 # Hide liked/disliked articles
 
 database:
   dsn: "./var/newscope.db"
@@ -213,22 +214,12 @@ schedule:
   cleanup_age: 168h                 # Maximum age for low-score articles (default: 1 week)
   cleanup_min_score: 5.0            # Minimum score to keep articles regardless of age
   cleanup_interval: 24h             # How often to run cleanup (default: daily)
-  
+
   # Retry configuration for database operations (SQLite lock handling)
   retry_attempts: 5                 # Number of retry attempts (default: 5)
   retry_initial_delay: 100ms        # Initial retry delay (default: 100ms)
   retry_max_delay: 5s               # Maximum retry delay (default: 5s)
   retry_jitter: 0.3                 # Jitter factor 0-1 to avoid thundering herd (default: 0.3)
-
-Read state is recorded when an article's title link is opened (or its content is
-shown in-app). With `server.hide_read: true`, a "Mark Read" button is shown on
-each article card, a "Mark All Read" button at the top marks every unread
-article matching the current filters, and read articles are excluded from the
-article list, search results and generated RSS feeds. With
-`server.hide_voted: true`, articles that received a like or dislike are hidden
-the same way (the "Liked" filter still overrides this so you can review liked
-articles). Read/voted items stay in the database; set the option back to
-`false` and restart to see them again.
 
 llm:
   endpoint: "https://api.openai.com/v1"
@@ -253,6 +244,19 @@ extraction:
 
 With `extraction.enabled: false` articles are classified from the content provided by the feed itself, and the manual "extract content" action on an article reports that extraction is disabled.
 
+### Hide Read and Hide Voted Modes
+
+Both options default to `false` and are independent:
+
+- `server.hide_read` records when an article is read (opening its title link or showing its content in-app). When enabled:
+  - read articles are excluded from the article list, search results and generated RSS feeds;
+  - each article card shows a **Mark Read** button;
+  - the top of the articles page shows a **Mark All Read** button next to **★ Liked**, which marks every unread article matching the current score/topic/feed/liked filters;
+  - the card disappears from the list immediately after it is marked read.
+- `server.hide_voted` hides articles after they receive a like or dislike. The **★ Liked** filter overrides this option, so you can still review liked articles.
+
+Read and voted items remain in the database (`items.read_at` and `items.user_feedback`); set an option back to `false` and restart newscope to display them again. See [docs/hide-read-and-voted.md](docs/hide-read-and-voted.md) for details, API examples and database notes.
+
 ## Web Interface
 
 ### Adding Feeds
@@ -267,6 +271,7 @@ The **Articles** page provides:
 - Source filtering (clickable feed names)
 - View modes: Expanded (⊞) or Condensed (☰)
 - Sort options: date, score, or source
+- **Mark Read** buttons on article cards and **Mark All Read** at the top when `server.hide_read` is enabled
 
 ### Searching Articles
 
@@ -285,7 +290,7 @@ Click the magnifying glass icon in the navigation bar to search across all artic
 - **Like** - Articles you find interesting
 - **Dislike** - Articles you want to avoid
 
-The AI learns from your feedback to improve future scoring.
+The AI learns from your feedback to improve future scoring. When `server.hide_voted` is enabled, an article disappears from the list after you like or dislike it; use **★ Liked** to review liked articles.
 
 ### Topic Preferences
 
@@ -322,6 +327,8 @@ Generate filtered RSS feeds for any RSS reader:
 - `/rss` - All articles (default: score ≥ 5.0)
 - `/rss/{topic}` - Topic-specific feed
 - `/rss?min_score=X` - Custom score threshold
+
+When `server.hide_read` or `server.hide_voted` is enabled, read/voted articles are excluded from these feeds too.
 
 Examples:
 - `/rss/golang?min_score=7.0` - High-quality Go articles
@@ -368,6 +375,7 @@ llm:
 - Updates are debounced to prevent excessive API calls
 - Content extraction respects rate limits and robots.txt
 - Database is SQLite, stored in `var/` directory
+- Read state is stored in `items.read_at` and vote state in `items.user_feedback`; hiding read/voted articles is display-only and does not delete them
 - Old articles with low scores are automatically cleaned up:
   - Articles older than `cleanup_age` (default: 1 week) with scores below `cleanup_min_score` (default: 5.0) are removed
   - Articles with user feedback (likes/dislikes) are preserved regardless of score
@@ -381,6 +389,9 @@ llm:
 - `POST /api/v1/feedback/{id}/{action}` - Submit feedback (like/dislike)
 - `POST /api/v1/extract/{id}` - Extract article content
 - `GET /api/v1/articles/{id}/content` - Get extracted content
+- `POST /api/v1/articles/{id}/read` - Mark an article as read (HTMX requests receive an empty 200 to remove the card; other requests receive 204)
+- `DELETE /api/v1/articles/{id}/read` - Mark an article as unread
+- `POST /api/v1/articles/read-all` - Mark all matching unread articles read; form/query filters: `score`, `topic`, `feed`, `liked`; returns `{"marked": N}`
 
 ### Feed Management
 

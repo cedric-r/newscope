@@ -12,6 +12,7 @@ Newscope is an RSS feed aggregator that uses AI to automatically classify and sc
 - Uses LLM (Large Language Models) to score articles 0-10 for relevance
 - Learns from your feedback (likes/dislikes) to improve over time
 - Provides a clean web UI and RSS export for high-scoring articles
+- Optional hide-read and hide-voted visibility filters with Mark Read / Mark All Read controls
 
 ## Architecture Overview
 
@@ -97,12 +98,13 @@ Items to process → Channel → Workers → Extract & Classify → Database
 
 **Important tables:**
 - `feeds` - RSS feed sources
-- `items` - Individual articles
+- `items` - Individual articles, including `read_at` (nullable read timestamp) and `user_feedback` (like/dislike)
 - `settings` - Key-value configuration store
 
 **Finding things:**
 - Feed operations: Look for methods starting with `Feed*` (e.g., `GetFeeds`, `UpdateFeedStatus`)
 - Article operations: Methods with `Item*` (e.g., `GetClassifiedItems`, `UpdateItemFeedback`)
+- Read state: `MarkItemRead` marks one article read/unread; `MarkAllRead` bulk-marks unread articles matching a filter; list/search/RSS queries apply `HideRead` / `HideVoted` filters
 - Search functionality: `SearchItems` uses SQLite FTS5
 
 ### Feed System (`pkg/feed`)
@@ -225,7 +227,24 @@ Items to process → Channel → Workers → Extract & Classify → Database
 
 4. Returns updated article HTML
    - HTMX swaps the article card
-   - Shows feedback state
+   - Shows feedback state (or returns empty HTML to remove it when server.hide_voted is enabled)
+```
+
+### When you mark an article read:
+
+```
+1. Opening a title link, Show Content, or the Mark Read button calls POST /api/v1/articles/{id}/read
+
+2. Server runs MarkItemRead
+   - Sets items.read_at = datetime('now')
+
+3. When server.hide_read is enabled
+   - Read articles are excluded from list, count, search and RSS queries
+   - HTMX receives an empty 200 response so the card disappears from the current list
+
+4. Mark All Read (POST /api/v1/articles/read-all) applies MarkAllRead
+   - Uses the current score/topic/feed/liked filters
+   - Marks matching unread articles across all pages and returns {"marked": N}
 ```
 
 ## Common Development Tasks

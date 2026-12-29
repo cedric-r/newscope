@@ -1,0 +1,85 @@
+# Hide Read and Hide Voted Modes
+
+Newscope can hide articles that have already been read or voted on. Both filters are opt-in, independent, and only affect display — the articles stay in the SQLite database.
+
+## Configuration
+
+```yaml
+server:
+  hide_read: true    # hide read articles and show Mark Read controls
+  hide_voted: true   # hide liked/disliked articles
+```
+
+Both options default to `false`. Restart newscope after changing them.
+
+| Option | Default | What it does |
+| :-- | :-- | :-- |
+| `server.hide_read` | `false` | Records read state, hides read articles from lists/search/RSS, and renders the Mark Read and Mark All Read buttons |
+| `server.hide_voted` | `false` | Hides articles with `like` or `dislike` feedback from lists/search/RSS |
+
+## What counts as read
+
+An article is marked read when:
+
+- its title link is opened;
+- its in-app **Show Content** button is used;
+- its **Mark Read** button is clicked;
+- it is included in a **Mark All Read** action.
+
+The read state is stored in `items.read_at` as a UTC timestamp. Marking it unread again sets `read_at` to `NULL`. Read state is recorded even while `server.hide_read` is `false`; enabling the option later hides articles that were already opened. The classic RSS feed endpoints do not mark articles read — they only exclude articles read through the UI/API when the option is enabled.
+
+## UI controls
+
+### Mark Read
+
+When `server.hide_read: true`, each article card (expanded and condensed views) includes a **Mark Read** button. Clicking it calls `POST /api/v1/articles/{id}/read` through HTMX; the handler returns an empty `200` response so HTMX removes the card from the current list. The card is also removed immediately when the title link or **Show Content** is clicked.
+
+### Mark All Read
+
+When `server.hide_read: true`, a **Mark All Read** button is shown at the top of the main articles page next to **★ Liked** (not on search results pages). After a confirmation, it sends the current filters (`score`, `topic`, `feed`, `liked`) to `POST /api/v1/articles/read-all` and reloads the list. It marks **all matching unread classified articles across all pages**, not just the articles visible on the current page.
+
+When `server.hide_voted: true`, Mark All Read uses the same visibility rules as the article list: already voted articles are skipped unless the **★ Liked** filter is active.
+
+### Voting
+
+With `server.hide_voted: true`, clicking **Like** or **Dislike** on an article removes its card immediately (the HTMX feedback response is empty). The **★ Liked** filter overrides `hide_voted`, so liked articles can still be reviewed from that view. Note that `hide_read` still applies while reviewing liked articles.
+
+## Filtering semantics
+
+When enabled, the options apply to:
+
+- article lists and pagination counts;
+- full-text search results and counts;
+- generated RSS feeds (`/rss`, `/rss/{topic}`).
+
+`hide_read` excludes rows where `read_at IS NOT NULL`.
+
+`hide_voted` excludes rows where `user_feedback` is `'like'` or `'dislike'`, unless `ShowLikedOnly` (the **★ Liked** filter) is active.
+
+## API
+
+```bash
+# mark one article read (200 empty for HTMX, 204 otherwise)
+curl -X POST http://localhost:8080/api/v1/articles/42/read
+
+# mark it unread again
+curl -X DELETE http://localhost:8080/api/v1/articles/42/read
+
+# mark all unread articles matching filters as read
+curl -X POST http://localhost:8080/api/v1/articles/read-all \
+  -d 'score=7.0&topic=tech&feed=BBC&liked=on'
+# -> {"marked": 12}
+```
+
+For `POST /api/v1/articles/read-all`, all filter fields are optional:
+
+- `score` — minimum relevance score (float, default `0`);
+- `topic` — exact topic name;
+- `feed` — feed title or derived host name;
+- `liked` — `true`/`on` to only include liked articles.
+
+## Database
+
+`items` gains a nullable `read_at DATETIME` column and an `idx_items_read_at` index. Existing databases are migrated automatically on startup (`ALTER TABLE items ADD COLUMN read_at DATETIME`). Vote state reuses the existing `items.user_feedback` / `feedback_at` columns.
+
+Disabling an option and restarting exposes the stored items again; nothing is deleted. Normal cleanup rules still apply (low-score articles older than `schedule.cleanup_age` can be removed, while articles with user feedback are preserved).
