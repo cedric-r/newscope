@@ -147,6 +147,9 @@ type DatabaseMock struct {
 	// MarkItemReadFunc mocks the MarkItemRead method.
 	MarkItemReadFunc func(ctx context.Context, itemID int64, read bool) error
 
+	// MarkAllReadFunc mocks the MarkAllRead method.
+	MarkAllReadFunc func(ctx context.Context, filter *domain.ItemFilter) (int64, error)
+
 	// calls tracks calls to the methods.
 	calls struct {
 		// CreateFeed holds details about calls to the CreateFeed method.
@@ -1086,4 +1089,12 @@ func (mock *DatabaseMock) MarkItemRead(ctx context.Context, itemID int64, read b
 		panic("DatabaseMock.MarkItemReadFunc: method is nil but Database.MarkItemRead was just called")
 	}
 	return mock.MarkItemReadFunc(ctx, itemID, read)
+}
+
+// MarkAllRead calls MarkAllReadFunc.
+func (mock *DatabaseMock) MarkAllRead(ctx context.Context, filter *domain.ItemFilter) (int64, error) {
+	if mock.MarkAllReadFunc == nil {
+		panic("DatabaseMock.MarkAllReadFunc: method is nil but Database.MarkAllRead was just called")
+	}
+	return mock.MarkAllReadFunc(ctx, filter)
 }

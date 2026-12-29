@@ -1566,3 +1566,54 @@ func TestClassificationRepository_HideVoted(t *testing.T) {
 	require.NoError(t, err)
 	assert.Len(t, all, 3)
 }
+
+func TestClassificationRepository_MarkAllRead(t *testing.T) {
+	repos, cleanup := setupTestDB(t)
+	defer cleanup()
+
+	ctx := context.Background()
+	feed := createTestFeed(t, repos, "Mark All Read Feed")
+
+	items := []domain.Item{
+		{FeedID: feed.ID, GUID: "mar-1", Title: "Tech High", Link: "https://example.com/mar-1", Description: "tech high", Published: time.Now().Add(-4 * time.Hour)},
+		{FeedID: feed.ID, GUID: "mar-2", Title: "Photo High", Link: "https://example.com/mar-2", Description: "photo high", Published: time.Now().Add(-3 * time.Hour)},
+		{FeedID: feed.ID, GUID: "mar-3", Title: "Tech Low", Link: "https://example.com/mar-3", Description: "tech low", Published: time.Now().Add(-2 * time.Hour)},
+		{FeedID: feed.ID, GUID: "mar-4", Title: "Tech High Already Read", Link: "https://example.com/mar-4", Description: "read", Published: time.Now().Add(-1 * time.Hour)},
+	}
+	scores := []float64{8.0, 9.0, 3.0, 8.0}
+	topics := [][]string{{"tech"}, {"photography"}, {"tech"}, {"tech"}}
+	for i := range items {
+		require.NoError(t, repos.Item.CreateItem(ctx, &items[i]))
+		require.NoError(t, repos.Item.UpdateItemClassification(ctx, items[i].ID, &domain.Classification{
+			GUID: items[i].GUID, Score: scores[i], Explanation: "test", Topics: topics[i], Summary: "summary",
+		}))
+	}
+	require.NoError(t, repos.Classification.MarkItemRead(ctx, items[3].ID, true))
+
+	// filtered by topic + minimum score
+	count, err := repos.Classification.MarkAllRead(ctx, &domain.ItemFilter{MinScore: 5.0, Topic: "tech"})
+	require.NoError(t, err)
+	assert.Equal(t, int64(1), count) // only mar-1: mar-3 below score, mar-4 already read, mar-2 other topic
+
+	for i, wantRead := range []bool{true, false, false, true} {
+		got, err := repos.Item.GetItem(ctx, items[i].ID)
+		require.NoError(t, err)
+		assert.Equal(t, wantRead, got.IsRead(), "item %d", i)
+	}
+
+	// no topic filter and min score 0 marks remaining unread items
+	count, err = repos.Classification.MarkAllRead(ctx, &domain.ItemFilter{MinScore: 0})
+	require.NoError(t, err)
+	assert.Equal(t, int64(2), count)
+
+	count, err = repos.Classification.MarkAllRead(ctx, &domain.ItemFilter{MinScore: 0})
+	require.NoError(t, err)
+	assert.Equal(t, int64(0), count)
+
+	// liked-only filter marks only liked unread items
+	require.NoError(t, repos.Classification.MarkItemRead(ctx, items[1].ID, false))
+	require.NoError(t, repos.Classification.UpdateItemFeedback(ctx, items[1].ID, &domain.Feedback{Type: domain.FeedbackLike}))
+	count, err = repos.Classification.MarkAllRead(ctx, &domain.ItemFilter{MinScore: 0, ShowLikedOnly: true})
+	require.NoError(t, err)
+	assert.Equal(t, int64(1), count)
+}

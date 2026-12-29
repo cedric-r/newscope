@@ -329,6 +329,53 @@ func (r *ClassificationRepository) MarkItemRead(ctx context.Context, itemID int6
 	return nil
 }
 
+// MarkAllRead marks every unread classified item matching the filter as read.
+// It returns the number of items updated.
+func (r *ClassificationRepository) MarkAllRead(ctx context.Context, filter *domain.ItemFilter) (int64, error) {
+	if filter == nil {
+		filter = &domain.ItemFilter{}
+	}
+	query := `
+		UPDATE items SET read_at = datetime('now')
+		WHERE id IN (
+			SELECT i.id FROM items i
+			JOIN feeds f ON i.feed_id = f.id
+			WHERE i.classified_at IS NOT NULL
+			AND i.read_at IS NULL
+			AND i.relevance_score >= ?`
+	args := []any{filter.MinScore}
+
+	if filter.Topic != "" {
+		query += ` AND EXISTS (
+			SELECT 1 FROM json_each(i.topics)
+			WHERE json_each.value = ?
+		)`
+		args = append(args, filter.Topic)
+	}
+
+	if filter.FeedName != "" {
+		query += ` AND (f.title = ? OR f.title = '' AND ? LIKE '%' || REPLACE(REPLACE(SUBSTR(f.url, INSTR(f.url, '://') + 3), 'www.', ''), '/', '') || '%')`
+		args = append(args, filter.FeedName, filter.FeedName)
+	}
+
+	if filter.ShowLikedOnly {
+		query += ` AND i.user_feedback = 'like'`
+	} else if filter.HideVoted {
+		query += ` AND (i.user_feedback IS NULL OR i.user_feedback NOT IN ('like', 'dislike'))`
+	}
+	query += `)`
+
+	res, err := r.db.ExecContext(ctx, query, args...)
+	if err != nil {
+		return 0, fmt.Errorf("mark all read: %w", err)
+	}
+	count, err := res.RowsAffected()
+	if err != nil {
+		return 0, fmt.Errorf("mark all read rows affected: %w", err)
+	}
+	return count, nil
+}
+
 // GetRecentFeedback retrieves recent user feedback for LLM context
 func (r *ClassificationRepository) GetRecentFeedback(ctx context.Context, feedbackType string, limit int) ([]domain.FeedbackExample, error) {
 	var query string

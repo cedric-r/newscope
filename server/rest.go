@@ -45,6 +45,39 @@ func (s *Server) setReadStatus(w http.ResponseWriter, r *http.Request, read bool
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// markAllReadHandler marks all unread articles matching the posted filters as read.
+func (s *Server) markAllReadHandler(w http.ResponseWriter, r *http.Request) {
+	if err := r.ParseForm(); err != nil {
+		s.respondWithError(w, http.StatusBadRequest, "Invalid form data", err)
+		return
+	}
+
+	minScore := 0.0
+	if scoreStr := r.FormValue("score"); scoreStr != "" {
+		if score, err := strconv.ParseFloat(scoreStr, 64); err == nil {
+			minScore = score
+		}
+	}
+
+	cfg := s.config.GetFullConfig()
+	filter := &domain.ItemFilter{
+		MinScore:      minScore,
+		Topic:         r.FormValue("topic"),
+		FeedName:      r.FormValue("feed"),
+		ShowLikedOnly: r.FormValue("liked") == "true" || r.FormValue("liked") == "on",
+		HideRead:      cfg.Server.HideRead,
+		HideVoted:     cfg.Server.HideVoted,
+	}
+
+	count, err := s.db.MarkAllRead(r.Context(), filter)
+	if err != nil {
+		s.respondWithError(w, http.StatusInternalServerError, "Failed to mark articles as read", err)
+		return
+	}
+
+	renderJSON(w, r, http.StatusOK, map[string]any{"marked": count})
+}
+
 // statusHandler returns server status
 func (s *Server) statusHandler(w http.ResponseWriter, r *http.Request) {
 	status := map[string]any{

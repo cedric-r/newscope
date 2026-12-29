@@ -45,6 +45,7 @@ type ClassificationRepo interface {
 	GetClassifiedItem(ctx context.Context, itemID int64) (*domain.ClassifiedItem, error)
 	UpdateItemFeedback(ctx context.Context, itemID int64, feedback *domain.Feedback) error
 	MarkItemRead(ctx context.Context, itemID int64, read bool) error
+	MarkAllRead(ctx context.Context, filter *domain.ItemFilter) (int64, error)
 	GetTopics(ctx context.Context) ([]string, error)
 	GetTopicsFiltered(ctx context.Context, minScore float64) ([]string, error)
 	GetTopTopicsByScore(ctx context.Context, minScore float64, limit int) ([]repository.TopicWithScore, error)
@@ -179,6 +180,11 @@ func (r *RepositoryAdapter) UpdateItemFeedback(ctx context.Context, itemID int64
 // MarkItemRead marks an item as read or unread
 func (r *RepositoryAdapter) MarkItemRead(ctx context.Context, itemID int64, read bool) error {
 	return r.classificationRepo.MarkItemRead(ctx, itemID, read)
+}
+
+// MarkAllRead marks every unread classified item matching the filter as read
+func (r *RepositoryAdapter) MarkAllRead(ctx context.Context, filter *domain.ItemFilter) (int64, error) {
+	return r.classificationRepo.MarkAllRead(ctx, filter)
 }
 
 // GetClassifiedItem returns a single item with classification data

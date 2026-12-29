@@ -87,6 +87,9 @@ type ClassificationRepoMock struct {
 	// MarkItemReadFunc mocks the MarkItemRead method.
 	MarkItemReadFunc func(ctx context.Context, itemID int64, read bool) error
 
+	// MarkAllReadFunc mocks the MarkAllRead method.
+	MarkAllReadFunc func(ctx context.Context, filter *domain.ItemFilter) (int64, error)
+
 	// calls tracks calls to the methods.
 	calls struct {
 		// GetClassifiedItem holds details about calls to the GetClassifiedItem method.
@@ -550,4 +553,12 @@ func (mock *ClassificationRepoMock) MarkItemRead(ctx context.Context, itemID int
 		panic("ClassificationRepoMock.MarkItemReadFunc: method is nil but ClassificationRepo.MarkItemRead was just called")
 	}
 	return mock.MarkItemReadFunc(ctx, itemID, read)
+}
+
+// MarkAllRead calls MarkAllReadFunc.
+func (mock *ClassificationRepoMock) MarkAllRead(ctx context.Context, filter *domain.ItemFilter) (int64, error) {
+	if mock.MarkAllReadFunc == nil {
+		panic("ClassificationRepoMock.MarkAllReadFunc: method is nil but ClassificationRepo.MarkAllRead was just called")
+	}
+	return mock.MarkAllReadFunc(ctx, filter)
 }

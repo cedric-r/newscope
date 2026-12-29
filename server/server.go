@@ -67,6 +67,7 @@ type Database interface {
 	GetClassifiedItem(ctx context.Context, itemID int64) (*domain.ClassifiedItem, error)
 	UpdateItemFeedback(ctx context.Context, itemID int64, feedback string) error
 	MarkItemRead(ctx context.Context, itemID int64, read bool) error
+	MarkAllRead(ctx context.Context, filter *domain.ItemFilter) (int64, error)
 	GetTopics(ctx context.Context) ([]string, error)
 	GetTopicsFiltered(ctx context.Context, minScore float64) ([]string, error)
 	GetTopTopicsByScore(ctx context.Context, minScore float64, limit int) ([]domain.TopicWithScore, error)
@@ -331,6 +332,7 @@ func (s *Server) setupRoutes() {
 		r.HandleFunc("GET /articles/{id}/hide", s.hideContentHandler)
 		r.HandleFunc("POST /articles/{id}/read", s.markReadHandler)
 		r.HandleFunc("DELETE /articles/{id}/read", s.unmarkReadHandler)
+		r.HandleFunc("POST /articles/read-all", s.markAllReadHandler)
 
 		// feed management
 		r.HandleFunc("POST /feeds", s.createFeedHandler)

@@ -222,8 +222,9 @@ schedule:
 
 Read state is recorded when an article's title link is opened (or its content is
 shown in-app). With `server.hide_read: true`, a "Mark Read" button is shown on
-each article card and read articles are excluded from the article list, search
-results and generated RSS feeds. With
+each article card, a "Mark All Read" button at the top marks every unread
+article matching the current filters, and read articles are excluded from the
+article list, search results and generated RSS feeds. With
 `server.hide_voted: true`, articles that received a like or dislike are hidden
 the same way (the "Liked" filter still overrides this so you can review liked
 articles). Read/voted items stay in the database; set the option back to

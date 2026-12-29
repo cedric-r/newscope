@@ -76,6 +76,13 @@
                     hx-vals='{"liked": "{{if .ShowLikedOnly}}false{{else}}true{{end}}"}'>
                 ★ Liked
             </button>
+            {{if .HideRead}}{{if not .IsSearch}}
+            <button id="mark-all-read" class="btn-toggle"
+                    title="Mark all articles matching the current filters as read"
+                    onclick="markAllRead()">
+                ✓ Mark All Read
+            </button>
+            {{end}}{{end}}
             <div class="view-toggle-buttons">
                 <button id="view-expanded" class="btn-view-toggle active" title="Expanded view">⊞</button>
                 <button id="view-condensed" class="btn-view-toggle" title="Condensed view">☰</button>
@@ -265,6 +272,34 @@ document.addEventListener('click', function(event) {
         }
     }
 });
+
+// Mark every article matching the current list filters as read
+function markAllRead() {
+    if (!confirm('Mark all articles matching the current filters as read?')) return;
+    const params = new URLSearchParams();
+    const add = function(id, name) {
+        const el = document.getElementById(id);
+        if (el && el.value !== undefined && el.value !== '') params.set(name, el.value);
+    };
+    add('score-filter', 'score');
+    add('topic-filter', 'topic');
+    add('feed-filter', 'feed');
+    const liked = document.getElementById('liked-toggle');
+    if (liked && liked.classList.contains('active')) params.set('liked', 'true');
+    fetch('/api/v1/articles/read-all', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+        body: params.toString()
+    }).then(function(resp) {
+        if (resp.ok) {
+            window.location.reload();
+        } else {
+            alert('Failed to mark all articles as read');
+        }
+    }).catch(function() {
+        alert('Failed to mark all articles as read');
+    });
+}
 
 // Prevent default link behavior for topic tags and feed names
 document.addEventListener('click', function(event) {
