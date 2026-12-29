@@ -528,6 +528,7 @@ func (s *Server) renderPage(w http.ResponseWriter, templateName string, data any
 
 // renderArticleCard renders a single article card as HTML
 func (s *Server) renderArticleCard(w http.ResponseWriter, article *domain.ClassifiedItem) {
+	article.HideRead = s.config.GetFullConfig().Server.HideRead
 	if err := s.templates.ExecuteTemplate(w, "article-card.html", article); err != nil {
 		s.respondWithError(w, http.StatusInternalServerError, "Failed to render article", err)
 		return

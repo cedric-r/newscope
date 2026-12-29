@@ -37,6 +37,16 @@
             </div>
         </div>
         <div class="condensed-actions">
+            {{if .HideRead}}
+            <button class="btn-mark-read-small"
+                    title="Mark as read"
+                    hx-post="/api/v1/articles/{{.ID}}/read"
+                    hx-swap="outerHTML"
+                    hx-target="closest .article-card"
+                    hx-trigger="click">
+                ✓
+            </button>
+            {{end}}
             <button class="btn-feedback btn-like-small {{if eq .GetUserFeedback "like"}}active{{end}}"
                     hx-post="/api/v1/feedback/{{.ID}}/like"
                     hx-swap="outerHTML"
@@ -90,6 +100,16 @@
         {{end}}
         
         <div class="article-actions">
+            {{if .HideRead}}
+            <button class="btn-mark-read"
+                    title="Mark as read and hide"
+                    hx-post="/api/v1/articles/{{.ID}}/read"
+                    hx-swap="outerHTML"
+                    hx-target="closest .article-card"
+                    hx-trigger="click">
+                ✓ Mark Read
+            </button>
+            {{end}}
             <button class="btn-feedback btn-like {{if eq .GetUserFeedback "like"}}active{{end}}"
                     hx-post="/api/v1/feedback/{{.ID}}/like"
                     hx-swap="outerHTML"

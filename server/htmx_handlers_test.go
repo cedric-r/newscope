@@ -189,6 +189,7 @@ func TestServer_articlesHandler(t *testing.T) {
 
 func TestServer_feedsHandler(t *testing.T) {
 	cfg := &mocks.ConfigProviderMock{
+		GetFullConfigFunc: func() *config.Config { return &config.Config{} },
 		GetServerConfigFunc: func() (string, time.Duration) {
 			return ":8080", 30 * time.Second
 		},
@@ -302,6 +303,7 @@ func TestServer_SettingsHandler(t *testing.T) {
 
 func TestServer_articleContentHandler(t *testing.T) {
 	cfg := &mocks.ConfigProviderMock{
+		GetFullConfigFunc: func() *config.Config { return &config.Config{} },
 		GetServerConfigFunc: func() (string, time.Duration) {
 			return ":8080", 30 * time.Second
 		},
@@ -342,6 +344,7 @@ func TestServer_articleContentHandler(t *testing.T) {
 
 func TestServer_HideContentHandler(t *testing.T) {
 	cfg := &mocks.ConfigProviderMock{
+		GetFullConfigFunc: func() *config.Config { return &config.Config{} },
 		GetServerConfigFunc: func() (string, time.Duration) {
 			return ":8080", 30 * time.Second
 		},
@@ -371,6 +374,7 @@ func TestServer_HideContentHandler(t *testing.T) {
 
 func TestServer_HideContentHandler_InvalidID(t *testing.T) {
 	cfg := &mocks.ConfigProviderMock{
+		GetFullConfigFunc: func() *config.Config { return &config.Config{} },
 		GetServerConfigFunc: func() (string, time.Duration) {
 			return ":8080", 30 * time.Second
 		},
@@ -470,6 +474,7 @@ func TestServer_ArticlesHandler_DatabaseError(t *testing.T) {
 
 func TestServer_FeedsHandler_DatabaseError(t *testing.T) {
 	cfg := &mocks.ConfigProviderMock{
+		GetFullConfigFunc: func() *config.Config { return &config.Config{} },
 		GetServerConfigFunc: func() (string, time.Duration) {
 			return ":8080", 30 * time.Second
 		},
@@ -499,6 +504,7 @@ func TestServer_FeedsHandler_DatabaseError(t *testing.T) {
 
 func TestServer_ArticleContentHandler_Errors(t *testing.T) {
 	cfg := &mocks.ConfigProviderMock{
+		GetFullConfigFunc: func() *config.Config { return &config.Config{} },
 		GetServerConfigFunc: func() (string, time.Duration) {
 			return ":8080", 30 * time.Second
 		},
@@ -551,6 +557,7 @@ func TestServer_ArticleContentHandler_Errors(t *testing.T) {
 
 func TestServer_RenderFeedCard_TemplateError(t *testing.T) {
 	cfg := &mocks.ConfigProviderMock{
+		GetFullConfigFunc: func() *config.Config { return &config.Config{} },
 		GetServerConfigFunc: func() (string, time.Duration) {
 			return ":8080", 30 * time.Second
 		},
@@ -589,6 +596,7 @@ func TestServer_RenderFeedCard_TemplateError(t *testing.T) {
 
 func TestServer_RenderArticleCard_TemplateError(t *testing.T) {
 	cfg := &mocks.ConfigProviderMock{
+		GetFullConfigFunc: func() *config.Config { return &config.Config{} },
 		GetServerConfigFunc: func() (string, time.Duration) {
 			return ":8080", 30 * time.Second
 		},
@@ -828,6 +836,7 @@ func TestServer_TemplateErrors(t *testing.T) {
 
 func TestServer_AddTopicHandler(t *testing.T) {
 	cfg := &mocks.ConfigProviderMock{
+		GetFullConfigFunc: func() *config.Config { return &config.Config{} },
 		GetServerConfigFunc: func() (string, time.Duration) {
 			return ":8080", 30 * time.Second
 		},
@@ -1321,6 +1330,7 @@ func TestServer_RssHelpHandler(t *testing.T) {
 
 func TestServer_DeleteTopicHandler(t *testing.T) {
 	cfg := &mocks.ConfigProviderMock{
+		GetFullConfigFunc: func() *config.Config { return &config.Config{} },
 		GetServerConfigFunc: func() (string, time.Duration) {
 			return ":8080", 30 * time.Second
 		},
@@ -1439,6 +1449,7 @@ func TestServer_DeleteTopicHandler(t *testing.T) {
 
 func TestServer_PreferenceHandlers(t *testing.T) {
 	cfg := &mocks.ConfigProviderMock{
+		GetFullConfigFunc: func() *config.Config { return &config.Config{} },
 		GetServerConfigFunc: func() (string, time.Duration) {
 			return ":8080", 30 * time.Second
 		},

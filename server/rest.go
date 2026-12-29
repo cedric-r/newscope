@@ -36,6 +36,12 @@ func (s *Server) setReadStatus(w http.ResponseWriter, r *http.Request, read bool
 		return
 	}
 
+	if r.Header.Get("HX-Request") == "true" {
+		// empty 200 body with outerHTML swap removes the card from the list
+		w.WriteHeader(http.StatusOK)
+		return
+	}
+
 	w.WriteHeader(http.StatusNoContent)
 }
 

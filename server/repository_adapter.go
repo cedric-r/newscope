@@ -144,6 +144,7 @@ func (r *RepositoryAdapter) GetClassifiedItemsWithFilters(ctx context.Context, r
 	for _, item := range items {
 		classified := *item
 		classified.FeedName = getFeedDisplayName(item.FeedName, item.FeedURL)
+		classified.HideRead = req.HideRead
 		result = append(result, classified)
 	}
 
@@ -302,6 +303,7 @@ func (r *RepositoryAdapter) SearchItems(ctx context.Context, searchQuery string,
 	for _, item := range items {
 		classified := *item
 		classified.FeedName = getFeedDisplayName(item.FeedName, item.FeedURL)
+		classified.HideRead = req.HideRead
 		result = append(result, classified)
 	}
 

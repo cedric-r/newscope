@@ -71,6 +71,7 @@ type ClassifiedItem struct {
 	Extraction     *ExtractedContent
 	Classification *Classification
 	UserFeedback   *Feedback
+	HideRead       bool
 }
 
 // GetRelevanceScore returns the relevance score or 0 if not classified.
