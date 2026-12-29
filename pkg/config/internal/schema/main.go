@@ -8,7 +8,7 @@ import (
 
 	"github.com/invopop/jsonschema"
 
-	"github.com/umputun/newscope/pkg/config"
+	"github.com/cedric-r/newscope/pkg/config"
 )
 
 func main() {

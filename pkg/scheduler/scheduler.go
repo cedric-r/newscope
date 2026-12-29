@@ -17,9 +17,9 @@ import (
 	"github.com/go-pkgz/lgr"
 	"github.com/go-pkgz/repeater/v2"
 
-	"github.com/umputun/newscope/pkg/content"
-	"github.com/umputun/newscope/pkg/domain"
-	"github.com/umputun/newscope/pkg/llm"
+	"github.com/cedric-r/newscope/pkg/content"
+	"github.com/cedric-r/newscope/pkg/domain"
+	"github.com/cedric-r/newscope/pkg/llm"
 )
 
 // Scheduler manages periodic feed updates and content processing

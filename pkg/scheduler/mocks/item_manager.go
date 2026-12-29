@@ -8,7 +8,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/umputun/newscope/pkg/domain"
+	"github.com/cedric-r/newscope/pkg/domain"
 )
 
 // ItemManagerMock is a mock implementation of scheduler.ItemManager.

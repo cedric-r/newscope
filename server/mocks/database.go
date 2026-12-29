@@ -8,7 +8,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/umputun/newscope/pkg/domain"
+	"github.com/cedric-r/newscope/pkg/domain"
 )
 
 // DatabaseMock is a mock implementation of server.Database.
@@ -61,6 +61,12 @@ import (
 //			},
 //			GetTopicsFilteredFunc: func(ctx context.Context, minScore float64) ([]string, error) {
 //				panic("mock out the GetTopicsFiltered method")
+//			},
+//			MarkAllReadFunc: func(ctx context.Context, filter *domain.ItemFilter) (int64, error) {
+//				panic("mock out the MarkAllRead method")
+//			},
+//			MarkItemReadFunc: func(ctx context.Context, itemID int64, read bool) error {
+//				panic("mock out the MarkItemRead method")
 //			},
 //			SearchItemsFunc: func(ctx context.Context, searchQuery string, req domain.ArticlesRequest) ([]domain.ClassifiedItem, error) {
 //				panic("mock out the SearchItems method")
@@ -129,6 +135,12 @@ type DatabaseMock struct {
 	// GetTopicsFilteredFunc mocks the GetTopicsFiltered method.
 	GetTopicsFilteredFunc func(ctx context.Context, minScore float64) ([]string, error)
 
+	// MarkAllReadFunc mocks the MarkAllRead method.
+	MarkAllReadFunc func(ctx context.Context, filter *domain.ItemFilter) (int64, error)
+
+	// MarkItemReadFunc mocks the MarkItemRead method.
+	MarkItemReadFunc func(ctx context.Context, itemID int64, read bool) error
+
 	// SearchItemsFunc mocks the SearchItems method.
 	SearchItemsFunc func(ctx context.Context, searchQuery string, req domain.ArticlesRequest) ([]domain.ClassifiedItem, error)
 
@@ -143,12 +155,6 @@ type DatabaseMock struct {
 
 	// UpdateItemFeedbackFunc mocks the UpdateItemFeedback method.
 	UpdateItemFeedbackFunc func(ctx context.Context, itemID int64, feedback string) error
-
-	// MarkItemReadFunc mocks the MarkItemRead method.
-	MarkItemReadFunc func(ctx context.Context, itemID int64, read bool) error
-
-	// MarkAllReadFunc mocks the MarkAllRead method.
-	MarkAllReadFunc func(ctx context.Context, filter *domain.ItemFilter) (int64, error)
 
 	// calls tracks calls to the methods.
 	calls struct {
@@ -261,6 +267,22 @@ type DatabaseMock struct {
 			// MinScore is the minScore argument value.
 			MinScore float64
 		}
+		// MarkAllRead holds details about calls to the MarkAllRead method.
+		MarkAllRead []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// Filter is the filter argument value.
+			Filter *domain.ItemFilter
+		}
+		// MarkItemRead holds details about calls to the MarkItemRead method.
+		MarkItemRead []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// ItemID is the itemID argument value.
+			ItemID int64
+			// Read is the read argument value.
+			Read bool
+		}
 		// SearchItems holds details about calls to the SearchItems method.
 		SearchItems []struct {
 			// Ctx is the ctx argument value.
@@ -324,6 +346,8 @@ type DatabaseMock struct {
 	lockGetTopTopicsByScore           sync.RWMutex
 	lockGetTopics                     sync.RWMutex
 	lockGetTopicsFiltered             sync.RWMutex
+	lockMarkAllRead                   sync.RWMutex
+	lockMarkItemRead                  sync.RWMutex
 	lockSearchItems                   sync.RWMutex
 	lockSetSetting                    sync.RWMutex
 	lockUpdateFeed                    sync.RWMutex
@@ -879,6 +903,82 @@ func (mock *DatabaseMock) GetTopicsFilteredCalls() []struct {
 	return calls
 }
 
+// MarkAllRead calls MarkAllReadFunc.
+func (mock *DatabaseMock) MarkAllRead(ctx context.Context, filter *domain.ItemFilter) (int64, error) {
+	if mock.MarkAllReadFunc == nil {
+		panic("DatabaseMock.MarkAllReadFunc: method is nil but Database.MarkAllRead was just called")
+	}
+	callInfo := struct {
+		Ctx    context.Context
+		Filter *domain.ItemFilter
+	}{
+		Ctx:    ctx,
+		Filter: filter,
+	}
+	mock.lockMarkAllRead.Lock()
+	mock.calls.MarkAllRead = append(mock.calls.MarkAllRead, callInfo)
+	mock.lockMarkAllRead.Unlock()
+	return mock.MarkAllReadFunc(ctx, filter)
+}
+
+// MarkAllReadCalls gets all the calls that were made to MarkAllRead.
+// Check the length with:
+//
+//	len(mockedDatabase.MarkAllReadCalls())
+func (mock *DatabaseMock) MarkAllReadCalls() []struct {
+	Ctx    context.Context
+	Filter *domain.ItemFilter
+} {
+	var calls []struct {
+		Ctx    context.Context
+		Filter *domain.ItemFilter
+	}
+	mock.lockMarkAllRead.RLock()
+	calls = mock.calls.MarkAllRead
+	mock.lockMarkAllRead.RUnlock()
+	return calls
+}
+
+// MarkItemRead calls MarkItemReadFunc.
+func (mock *DatabaseMock) MarkItemRead(ctx context.Context, itemID int64, read bool) error {
+	if mock.MarkItemReadFunc == nil {
+		panic("DatabaseMock.MarkItemReadFunc: method is nil but Database.MarkItemRead was just called")
+	}
+	callInfo := struct {
+		Ctx    context.Context
+		ItemID int64
+		Read   bool
+	}{
+		Ctx:    ctx,
+		ItemID: itemID,
+		Read:   read,
+	}
+	mock.lockMarkItemRead.Lock()
+	mock.calls.MarkItemRead = append(mock.calls.MarkItemRead, callInfo)
+	mock.lockMarkItemRead.Unlock()
+	return mock.MarkItemReadFunc(ctx, itemID, read)
+}
+
+// MarkItemReadCalls gets all the calls that were made to MarkItemRead.
+// Check the length with:
+//
+//	len(mockedDatabase.MarkItemReadCalls())
+func (mock *DatabaseMock) MarkItemReadCalls() []struct {
+	Ctx    context.Context
+	ItemID int64
+	Read   bool
+} {
+	var calls []struct {
+		Ctx    context.Context
+		ItemID int64
+		Read   bool
+	}
+	mock.lockMarkItemRead.RLock()
+	calls = mock.calls.MarkItemRead
+	mock.lockMarkItemRead.RUnlock()
+	return calls
+}
+
 // SearchItems calls SearchItemsFunc.
 func (mock *DatabaseMock) SearchItems(ctx context.Context, searchQuery string, req domain.ArticlesRequest) ([]domain.ClassifiedItem, error) {
 	if mock.SearchItemsFunc == nil {
@@ -1081,20 +1181,4 @@ func (mock *DatabaseMock) UpdateItemFeedbackCalls() []struct {
 	calls = mock.calls.UpdateItemFeedback
 	mock.lockUpdateItemFeedback.RUnlock()
 	return calls
-}
-
-// MarkItemRead calls MarkItemReadFunc.
-func (mock *DatabaseMock) MarkItemRead(ctx context.Context, itemID int64, read bool) error {
-	if mock.MarkItemReadFunc == nil {
-		panic("DatabaseMock.MarkItemReadFunc: method is nil but Database.MarkItemRead was just called")
-	}
-	return mock.MarkItemReadFunc(ctx, itemID, read)
-}
-
-// MarkAllRead calls MarkAllReadFunc.
-func (mock *DatabaseMock) MarkAllRead(ctx context.Context, filter *domain.ItemFilter) (int64, error) {
-	if mock.MarkAllReadFunc == nil {
-		panic("DatabaseMock.MarkAllReadFunc: method is nil but Database.MarkAllRead was just called")
-	}
-	return mock.MarkAllReadFunc(ctx, filter)
 }

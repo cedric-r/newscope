@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/umputun/newscope/pkg/config/config",
+  "$id": "https://github.com/cedric-r/newscope/pkg/config/config",
   "$ref": "#/$defs/Config",
   "$defs": {
     "ClassificationConfig": {

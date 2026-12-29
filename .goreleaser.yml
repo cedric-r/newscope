@@ -46,7 +46,7 @@ archives:
 nfpms:
   - id: packages
     package_name: newscope
-    homepage: https://github.com/umputun/newscope
+    homepage: https://github.com/cedric-r/newscope
     description: AI-powered RSS feed curator
     maintainer: Umputun <umputun@gmail.com>
     license: MIT

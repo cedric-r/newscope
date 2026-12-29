@@ -7,7 +7,7 @@ import (
 	"context"
 	"sync"
 
-	"github.com/umputun/newscope/pkg/domain"
+	"github.com/cedric-r/newscope/pkg/domain"
 )
 
 // ParserMock is a mock implementation of scheduler.Parser.

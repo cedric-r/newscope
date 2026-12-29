@@ -7,8 +7,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/umputun/newscope/pkg/domain"
-	"github.com/umputun/newscope/pkg/repository"
+	"github.com/cedric-r/newscope/pkg/domain"
+	"github.com/cedric-r/newscope/pkg/repository"
 )
 
 //go:generate moq -out mocks/feed_repo.go -pkg mocks -skip-ensure -fmt goimports . FeedRepo

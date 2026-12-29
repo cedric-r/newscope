@@ -15,13 +15,13 @@ import (
 	"github.com/go-pkgz/lgr"
 	"github.com/jessevdk/go-flags"
 
-	"github.com/umputun/newscope/pkg/config"
-	"github.com/umputun/newscope/pkg/content"
-	"github.com/umputun/newscope/pkg/feed"
-	"github.com/umputun/newscope/pkg/llm"
-	"github.com/umputun/newscope/pkg/repository"
-	"github.com/umputun/newscope/pkg/scheduler"
-	"github.com/umputun/newscope/server"
+	"github.com/cedric-r/newscope/pkg/config"
+	"github.com/cedric-r/newscope/pkg/content"
+	"github.com/cedric-r/newscope/pkg/feed"
+	"github.com/cedric-r/newscope/pkg/llm"
+	"github.com/cedric-r/newscope/pkg/repository"
+	"github.com/cedric-r/newscope/pkg/scheduler"
+	"github.com/cedric-r/newscope/server"
 )
 
 // Opts with all CLI options

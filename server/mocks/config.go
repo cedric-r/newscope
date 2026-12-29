@@ -7,7 +7,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/umputun/newscope/pkg/config"
+	"github.com/cedric-r/newscope/pkg/config"
 )
 
 // ConfigProviderMock is a mock implementation of server.ConfigProvider.

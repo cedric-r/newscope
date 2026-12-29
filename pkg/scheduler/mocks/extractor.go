@@ -7,7 +7,7 @@ import (
 	"context"
 	"sync"
 
-	"github.com/umputun/newscope/pkg/content"
+	"github.com/cedric-r/newscope/pkg/content"
 )
 
 // ExtractorMock is a mock implementation of scheduler.Extractor.

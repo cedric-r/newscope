@@ -10,8 +10,8 @@ import (
 	"github.com/go-pkgz/lgr"
 	"golang.org/x/sync/errgroup"
 
-	"github.com/umputun/newscope/pkg/domain"
-	"github.com/umputun/newscope/pkg/llm"
+	"github.com/cedric-r/newscope/pkg/domain"
+	"github.com/cedric-r/newscope/pkg/llm"
 )
 
 // FeedProcessor handles feed updating and item processing.

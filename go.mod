@@ -1,4 +1,4 @@
-module github.com/umputun/newscope
+module github.com/cedric-r/newscope
 
 go 1.26.0
 

@@ -13,8 +13,8 @@ import (
 	"github.com/go-pkgz/repeater/v2"
 	"github.com/sashabaranov/go-openai"
 
-	"github.com/umputun/newscope/pkg/config"
-	"github.com/umputun/newscope/pkg/domain"
+	"github.com/cedric-r/newscope/pkg/config"
+	"github.com/cedric-r/newscope/pkg/domain"
 )
 
 var topicNameRegex = regexp.MustCompile(`^[\p{L}\p{N}\s-]{1,50}$`)

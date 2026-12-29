@@ -3,7 +3,7 @@ version: '2'
 services:
   newscope:
     build: .
-    image: umputun/newscope:latest
+    image: cedric-r/newscope:latest
     container_name: newscope
     hostname: newscope
     restart: always

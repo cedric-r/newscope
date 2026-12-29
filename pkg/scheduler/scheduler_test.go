@@ -9,10 +9,10 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/umputun/newscope/pkg/content"
-	"github.com/umputun/newscope/pkg/domain"
-	"github.com/umputun/newscope/pkg/llm"
-	"github.com/umputun/newscope/pkg/scheduler/mocks"
+	"github.com/cedric-r/newscope/pkg/content"
+	"github.com/cedric-r/newscope/pkg/domain"
+	"github.com/cedric-r/newscope/pkg/llm"
+	"github.com/cedric-r/newscope/pkg/scheduler/mocks"
 )
 
 // setupBasicItemManagerMocks sets up common mock implementations for ItemManager

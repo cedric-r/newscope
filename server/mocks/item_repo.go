@@ -7,7 +7,7 @@ import (
 	"context"
 	"sync"
 
-	"github.com/umputun/newscope/pkg/domain"
+	"github.com/cedric-r/newscope/pkg/domain"
 )
 
 // ItemRepoMock is a mock implementation of server.ItemRepo.

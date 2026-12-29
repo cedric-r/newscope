@@ -12,7 +12,7 @@ import (
 	"github.com/go-pkgz/repeater/v2"
 	"github.com/jmoiron/sqlx"
 
-	"github.com/umputun/newscope/pkg/domain"
+	"github.com/cedric-r/newscope/pkg/domain"
 )
 
 // ItemRepository handles item-related database operations

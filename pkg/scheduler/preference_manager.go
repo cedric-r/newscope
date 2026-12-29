@@ -8,7 +8,7 @@ import (
 
 	"github.com/go-pkgz/lgr"
 
-	"github.com/umputun/newscope/pkg/domain"
+	"github.com/cedric-r/newscope/pkg/domain"
 )
 
 // PreferenceManager handles user preference learning and summary management.

@@ -7,8 +7,8 @@ import (
 	"context"
 	"sync"
 
-	"github.com/umputun/newscope/pkg/domain"
-	"github.com/umputun/newscope/pkg/llm"
+	"github.com/cedric-r/newscope/pkg/domain"
+	"github.com/cedric-r/newscope/pkg/llm"
 )
 
 // ClassifierMock is a mock implementation of scheduler.Classifier.

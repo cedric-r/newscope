@@ -5,7 +5,7 @@ import (
 	"log"
 	"net/http"
 
-	"github.com/umputun/newscope/pkg/domain"
+	"github.com/cedric-r/newscope/pkg/domain"
 )
 
 // hideReadEnabled returns the effective runtime value for hiding read articles.

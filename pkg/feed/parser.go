@@ -10,8 +10,8 @@ import (
 
 	"github.com/mmcdole/gofeed"
 
-	"github.com/umputun/newscope/pkg/domain"
-	"github.com/umputun/newscope/pkg/safehttp"
+	"github.com/cedric-r/newscope/pkg/domain"
+	"github.com/cedric-r/newscope/pkg/safehttp"
 )
 
 const defaultMaxFeedBodyBytes = 5 << 20

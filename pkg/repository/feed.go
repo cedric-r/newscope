@@ -9,7 +9,7 @@ import (
 	"github.com/go-pkgz/repeater/v2"
 	"github.com/jmoiron/sqlx"
 
-	"github.com/umputun/newscope/pkg/domain"
+	"github.com/cedric-r/newscope/pkg/domain"
 )
 
 // ErrFeedNotFound is returned when a feed does not exist.

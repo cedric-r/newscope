@@ -25,8 +25,8 @@ import (
 	"github.com/go-pkgz/routegroup"
 	"github.com/microcosm-cc/bluemonday"
 
-	"github.com/umputun/newscope/pkg/config"
-	"github.com/umputun/newscope/pkg/domain"
+	"github.com/cedric-r/newscope/pkg/config"
+	"github.com/cedric-r/newscope/pkg/domain"
 )
 
 const (

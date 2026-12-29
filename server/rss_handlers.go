@@ -4,8 +4,8 @@ import (
 	"log"
 	"net/http"
 
-	"github.com/umputun/newscope/pkg/domain"
-	"github.com/umputun/newscope/pkg/feed"
+	"github.com/cedric-r/newscope/pkg/domain"
+	"github.com/cedric-r/newscope/pkg/feed"
 )
 
 // rssHandler serves RSS feed for articles

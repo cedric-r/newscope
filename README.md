@@ -2,7 +2,6 @@
   <img src="server/static/img/full-logo.svg" alt="Newscope" width="425">
   <br>
   
-  [![Build Status](https://github.com/umputun/newscope/workflows/build/badge.svg)](https://github.com/umputun/newscope/actions) [![Coverage Status](https://coveralls.io/repos/github/umputun/newscope/badge.svg?branch=master)](https://coveralls.io/github/umputun/newscope?branch=master)
 </div>
 
 Newscope is a self-hosted RSS feed reader that uses AI to score articles based on your interests. It learns from your feedback to filter out noise and surface content you actually want to read. Instead of drowning in hundreds of articles, you get a personalized feed with scores from 0-10, automatic topic extraction, and the ability to generate custom RSS feeds for any topic with quality thresholds.
@@ -173,7 +172,7 @@ Open http://localhost:8080 to access the web interface.
 ### From Source
 
 ```bash
-git clone https://github.com/umputun/newscope.git
+git clone https://github.com/cedric-r/newscope.git
 cd newscope
 go build -o newscope ./cmd/newscope
 ```
@@ -187,7 +186,7 @@ docker run -d \
   -v ./var:/srv/var \
   -e OPENAI_API_KEY=$OPENAI_API_KEY \
   -e NEWSCOPE_LISTEN=:8080 \
-  umputun/newscope:latest
+  cedric-r/newscope:latest
 ```
 
 ### Docker Compose

@@ -11,7 +11,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/umputun/newscope/pkg/safehttp"
+	"github.com/cedric-r/newscope/pkg/safehttp"
 )
 
 func newTestParser(timeout time.Duration, userAgent string) *Parser {

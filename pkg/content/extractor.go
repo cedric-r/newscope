@@ -17,7 +17,7 @@ import (
 	"github.com/markusmobius/go-trafilatura"
 	"golang.org/x/net/html"
 
-	"github.com/umputun/newscope/pkg/safehttp"
+	"github.com/cedric-r/newscope/pkg/safehttp"
 )
 
 const (

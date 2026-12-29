@@ -14,7 +14,7 @@ RUN \
 
 FROM ghcr.io/umputun/baseimage/app:latest
 
-LABEL org.opencontainers.image.source="https://github.com/umputun/newscope"
+LABEL org.opencontainers.image.source="https://github.com/cedric-r/newscope"
 
 WORKDIR /srv
 COPY --from=build /build/newscope /srv/newscope

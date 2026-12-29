@@ -11,9 +11,9 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/umputun/newscope/pkg/domain"
-	"github.com/umputun/newscope/pkg/repository"
-	"github.com/umputun/newscope/pkg/safehttp"
+	"github.com/cedric-r/newscope/pkg/domain"
+	"github.com/cedric-r/newscope/pkg/repository"
+	"github.com/cedric-r/newscope/pkg/safehttp"
 )
 
 // markReadHandler marks an article as read.

@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/umputun/newscope/pkg/domain"
+	"github.com/cedric-r/newscope/pkg/domain"
 )
 
 // Generator creates RSS feeds from domain items

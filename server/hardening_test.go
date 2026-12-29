@@ -19,10 +19,10 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/umputun/newscope/pkg/config"
-	"github.com/umputun/newscope/pkg/domain"
-	"github.com/umputun/newscope/pkg/repository"
-	"github.com/umputun/newscope/server/mocks"
+	"github.com/cedric-r/newscope/pkg/config"
+	"github.com/cedric-r/newscope/pkg/domain"
+	"github.com/cedric-r/newscope/pkg/repository"
+	"github.com/cedric-r/newscope/server/mocks"
 )
 
 func hardeningConfig(hideRead, hideVoted bool) *mocks.ConfigProviderMock {
