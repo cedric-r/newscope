@@ -6,10 +6,9 @@ import (
 	"errors"
 	"fmt"
 	"log"
-	"math"
 	"net/http"
+	"net/url"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/umputun/newscope/pkg/domain"
@@ -60,14 +59,10 @@ func (s *Server) markAllReadHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	minScore := 0.0
-	if scoreStr := r.FormValue("score"); scoreStr != "" {
-		score, err := strconv.ParseFloat(scoreStr, 64)
-		if err != nil || math.IsNaN(score) || math.IsInf(score, 0) || score < 0 || score > 10 {
-			s.respondWithError(w, http.StatusBadRequest, "Invalid score filter", err)
-			return
-		}
-		minScore = score
+	minScore, err := parseScore(r.FormValue("score"), 0)
+	if err != nil {
+		s.respondWithError(w, http.StatusBadRequest, "Invalid score filter", err)
+		return
 	}
 
 	cfg := s.config.GetFullConfig()
@@ -118,8 +113,18 @@ func (s *Server) feedbackHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	minScore, err := parseScore(r.FormValue("score"), 0)
+	if err != nil {
+		s.respondWithError(w, http.StatusBadRequest, "Invalid score filter", err)
+		return
+	}
+
 	// update feedback
 	if err := s.db.UpdateItemFeedback(ctx, id, action); err != nil {
+		if errors.Is(err, repository.ErrItemNotFound) {
+			s.respondWithError(w, http.StatusNotFound, "Article not found", err)
+			return
+		}
 		log.Printf("[ERROR] failed to update feedback: %v", err)
 		renderError(w, r, err, http.StatusInternalServerError)
 		return
@@ -131,6 +136,10 @@ func (s *Server) feedbackHandler(w http.ResponseWriter, r *http.Request) {
 	// get the updated article
 	article, err := s.db.GetClassifiedItem(ctx, id)
 	if err != nil {
+		if errors.Is(err, repository.ErrItemNotFound) {
+			s.respondWithError(w, http.StatusNotFound, "Article not found", err)
+			return
+		}
 		log.Printf("[ERROR] failed to get article after feedback: %v", err)
 		http.Error(w, "Failed to reload article", http.StatusInternalServerError)
 		return
@@ -138,14 +147,6 @@ func (s *Server) feedbackHandler(w http.ResponseWriter, r *http.Request) {
 
 	// check if this is an HTMX request
 	if r.Header.Get("HX-Request") == "true" {
-		// get current filter parameters from form data (included by hx-include)
-		minScore := 0.0
-		if scoreStr := r.FormValue("score"); scoreStr != "" {
-			if score, err := strconv.ParseFloat(scoreStr, 64); err == nil {
-				minScore = score
-			}
-		}
-
 		// remove the card when it no longer meets the score threshold, or when
 		// the hide_voted option is enabled
 		hideVoted := s.config.GetFullConfig().Server.HideVoted
@@ -173,6 +174,10 @@ func (s *Server) extractHandler(w http.ResponseWriter, r *http.Request) {
 
 	// trigger extraction
 	if err := s.scheduler.ExtractContentNow(ctx, id); err != nil {
+		if errors.Is(err, repository.ErrItemNotFound) {
+			s.respondWithError(w, http.StatusNotFound, "Article not found", err)
+			return
+		}
 		log.Printf("[ERROR] failed to extract content: %v", err)
 		renderError(w, r, err, http.StatusInternalServerError)
 		return
@@ -181,6 +186,10 @@ func (s *Server) extractHandler(w http.ResponseWriter, r *http.Request) {
 	// get the updated article
 	article, err := s.db.GetClassifiedItem(ctx, id)
 	if err != nil {
+		if errors.Is(err, repository.ErrItemNotFound) {
+			s.respondWithError(w, http.StatusNotFound, "Article not found", err)
+			return
+		}
 		log.Printf("[ERROR] failed to get article after extraction: %v", err)
 		http.Error(w, "Failed to reload article", http.StatusInternalServerError)
 		return
@@ -393,6 +402,10 @@ func (s *Server) deleteFeedHandler(w http.ResponseWriter, r *http.Request) {
 
 	// delete feed
 	if err := s.db.DeleteFeed(ctx, id); err != nil {
+		if errors.Is(err, repository.ErrFeedNotFound) {
+			s.respondWithError(w, http.StatusNotFound, "Feed not found", err)
+			return
+		}
 		log.Printf("[ERROR] failed to delete feed: %v", err)
 		renderError(w, r, err, http.StatusInternalServerError)
 		return
@@ -405,29 +418,27 @@ func (s *Server) deleteFeedHandler(w http.ResponseWriter, r *http.Request) {
 // rssBuilderHandler handles HTMX requests for RSS URL building
 func (s *Server) rssBuilderHandler(w http.ResponseWriter, r *http.Request) {
 	topic := r.URL.Query().Get("topic")
-	score := r.URL.Query().Get("score")
-	if score == "" {
-		score = "5.0"
+	if topic != "" && !isValidTopicName(topic) {
+		http.Error(w, "Invalid topic", http.StatusBadRequest)
+		return
+	}
+	scoreValue, err := parseScore(r.URL.Query().Get("score"), defaultMinScore)
+	if err != nil {
+		http.Error(w, "Invalid score", http.StatusBadRequest)
+		return
 	}
 
-	// build RSS URL
-	url := "/rss"
+	rssURL := "/rss"
 	if topic != "" {
-		url = fmt.Sprintf("/rss/%s", topic)
+		rssURL = "/rss/" + url.PathEscape(topic)
+	}
+	if scoreValue != defaultMinScore {
+		rssURL += "?min_score=" + url.QueryEscape(strconv.FormatFloat(scoreValue, 'f', -1, 64))
 	}
 
-	// add score parameter if not default
-	if score != "5.0" {
-		if strings.Contains(url, "?") {
-			url += fmt.Sprintf("&min_score=%s", score)
-		} else {
-			url += fmt.Sprintf("?min_score=%s", score)
-		}
-	}
-
-	// return just the URL text for HTMX to update
+	// return text for HTMX to insert with textContent
 	w.Header().Set("Content-Type", "text/plain")
-	fmt.Fprint(w, url)
+	_, _ = fmt.Fprint(w, rssURL)
 }
 
 // getPreferencesHandler returns current preference summary and metadata

@@ -3,11 +3,13 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"html"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
 	"regexp"
 	"strings"
 	"testing"
@@ -264,4 +266,201 @@ func TestServer_LocalHTMXStaticIsServed(t *testing.T) {
 	srv.router.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/static/js/htmx.min.js", http.NoBody))
 	require.Equal(t, http.StatusOK, w.Code)
 	assert.Contains(t, w.Body.String(), "htmx")
+}
+
+func TestServer_ScoreValidationAcrossEndpoints(t *testing.T) {
+	badScores := []string{"abc", "NaN", "Inf", "-1", "11"}
+	database := &mocks.DatabaseMock{
+		GetClassifiedItemsWithFiltersFunc: func(_ context.Context, _ domain.ArticlesRequest) ([]domain.ClassifiedItem, error) { return nil, nil },
+		GetClassifiedItemsCountFunc:       func(_ context.Context, _ domain.ArticlesRequest) (int, error) { return 0, nil },
+		SearchItemsFunc: func(_ context.Context, _ string, _ domain.ArticlesRequest) ([]domain.ClassifiedItem, error) {
+			return nil, nil
+		},
+		GetSearchItemsCountFunc: func(_ context.Context, _ string, _ domain.ArticlesRequest) (int, error) { return 0, nil },
+		GetTopicsFilteredFunc:   func(_ context.Context, _ float64) ([]string, error) { return nil, nil },
+		GetActiveFeedNamesFunc:  func(_ context.Context, _ float64) ([]string, error) { return nil, nil },
+		UpdateItemFeedbackFunc:  func(_ context.Context, _ int64, _ string) error { return nil },
+		GetClassifiedItemFunc: func(_ context.Context, id int64) (*domain.ClassifiedItem, error) {
+			return &domain.ClassifiedItem{Item: &domain.Item{ID: id}}, nil
+		},
+	}
+	srv := testServer(t, hardeningConfig(false, false), database, &mocks.SchedulerMock{TriggerPreferenceUpdateFunc: func() {}})
+
+	for _, score := range badScores {
+		t.Run("articles "+score, func(t *testing.T) {
+			w := httptest.NewRecorder()
+			srv.articlesHandler(w, httptest.NewRequest(http.MethodGet, "/articles?score="+url.QueryEscape(score), http.NoBody))
+			assert.Equal(t, http.StatusBadRequest, w.Code)
+		})
+		t.Run("search "+score, func(t *testing.T) {
+			w := httptest.NewRecorder()
+			srv.searchHandler(w, httptest.NewRequest(http.MethodGet, "/search?q=go&score="+url.QueryEscape(score), http.NoBody))
+			assert.Equal(t, http.StatusBadRequest, w.Code)
+		})
+		t.Run("rss "+score, func(t *testing.T) {
+			w := httptest.NewRecorder()
+			srv.rssHandler(w, httptest.NewRequest(http.MethodGet, "/rss?min_score="+url.QueryEscape(score), http.NoBody))
+			assert.Equal(t, http.StatusBadRequest, w.Code)
+		})
+		t.Run("rss builder "+score, func(t *testing.T) {
+			w := httptest.NewRecorder()
+			srv.rssBuilderHandler(w, httptest.NewRequest(http.MethodGet, "/api/v1/rss-builder?score="+url.QueryEscape(score), http.NoBody))
+			assert.Equal(t, http.StatusBadRequest, w.Code)
+		})
+		t.Run("feedback "+score, func(t *testing.T) {
+			form := url.Values{"score": {score}}
+			req := httptest.NewRequest(http.MethodPost, "/api/v1/feedback/1/like", strings.NewReader(form.Encode()))
+			req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+			req.SetPathValue("id", "1")
+			req.SetPathValue("action", "like")
+			w := httptest.NewRecorder()
+			srv.feedbackHandler(w, req)
+			assert.Equal(t, http.StatusBadRequest, w.Code)
+		})
+	}
+}
+
+func TestRateLimitMiddleware_TrustedProxyUsesXFF(t *testing.T) {
+	handler := rateLimitMiddleware(0, 1)(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	}))
+	call := func(remote, xff string) int {
+		req := httptest.NewRequest(http.MethodGet, "/", http.NoBody)
+		req.RemoteAddr = remote
+		if xff != "" {
+			req.Header.Set("X-Forwarded-For", xff)
+		}
+		w := httptest.NewRecorder()
+		handler.ServeHTTP(w, req)
+		return w.Code
+	}
+	assert.Equal(t, http.StatusOK, call("127.0.0.1:5000", "203.0.113.10"))
+	assert.Equal(t, http.StatusTooManyRequests, call("127.0.0.1:5000", "203.0.113.10"))
+	assert.Equal(t, http.StatusTooManyRequests, call("127.0.0.1:5000", "198.51.100.99, 203.0.113.10"), "spoofed leftmost XFF must not change the bucket")
+	assert.Equal(t, http.StatusOK, call("127.0.0.1:5000", "203.0.113.11"), "trusted proxy clients get separate buckets")
+
+	untrusted := rateLimitMiddleware(0, 1)(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	}))
+	req := httptest.NewRequest(http.MethodGet, "/", http.NoBody)
+	req.RemoteAddr = "192.0.2.50:5000"
+	req.Header.Set("X-Forwarded-For", "203.0.113.20")
+	w := httptest.NewRecorder()
+	untrusted.ServeHTTP(w, req)
+	assert.Equal(t, http.StatusOK, w.Code)
+	req2 := httptest.NewRequest(http.MethodGet, "/", http.NoBody)
+	req2.RemoteAddr = "192.0.2.50:5000"
+	req2.Header.Set("X-Forwarded-For", "203.0.113.21")
+	w2 := httptest.NewRecorder()
+	untrusted.ServeHTTP(w2, req2)
+	assert.Equal(t, http.StatusTooManyRequests, w2.Code, "untrusted clients cannot spoof XFF")
+}
+
+func TestServer_TemplatesAvoidHXOnAndAppJSIsServed(t *testing.T) {
+	for _, file := range []string{"templates/feeds.html", "templates/feed-card.html"} {
+		data, err := os.ReadFile(file)
+		require.NoError(t, err)
+		assert.NotContains(t, string(data), "hx-on")
+	}
+	srv := testServer(t, hardeningConfig(false, false), &mocks.DatabaseMock{}, &mocks.SchedulerMock{})
+	w := httptest.NewRecorder()
+	srv.router.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/static/js/app.js", http.NoBody))
+	require.Equal(t, http.StatusOK, w.Code)
+	assert.Contains(t, w.Body.String(), "htmx:afterRequest")
+}
+
+func TestServer_RSSBuilderHandler(t *testing.T) {
+	srv := testServer(t, hardeningConfig(false, false), &mocks.DatabaseMock{}, &mocks.SchedulerMock{})
+	tests := []struct {
+		name   string
+		target string
+		status int
+		body   string
+	}{
+		{name: "default", target: "/api/v1/rss-builder", status: http.StatusOK, body: "/rss"},
+		{name: "topic and score", target: "/api/v1/rss-builder?topic=machine+learning&score=7.5", status: http.StatusOK, body: "/rss/machine%20learning?min_score=7.5"},
+		{name: "invalid topic", target: "/api/v1/rss-builder?topic=%3Cimg+src%3Dx+onerror%3D1%3E", status: http.StatusBadRequest},
+		{name: "invalid score", target: "/api/v1/rss-builder?score=11", status: http.StatusBadRequest},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			w := httptest.NewRecorder()
+			srv.rssBuilderHandler(w, httptest.NewRequest(http.MethodGet, tt.target, http.NoBody))
+			assert.Equal(t, tt.status, w.Code)
+			if tt.body != "" {
+				assert.Equal(t, tt.body, w.Body.String())
+			}
+		})
+	}
+	rssHelp, err := os.ReadFile("templates/rss-help.html")
+	require.NoError(t, err)
+	assert.Contains(t, string(rssHelp), `hx-swap="textContent"`)
+	assert.NotContains(t, string(rssHelp), `hx-target="#generated-rss-url"
+                            hx-swap="innerHTML"`)
+}
+
+func TestServer_NotFoundErrorMapping(t *testing.T) {
+	t.Run("feedback missing item from update", func(t *testing.T) {
+		database := &mocks.DatabaseMock{
+			UpdateItemFeedbackFunc: func(_ context.Context, id int64, _ string) error {
+				return fmt.Errorf("%w: item %d", repository.ErrItemNotFound, id)
+			},
+		}
+		srv := testServer(t, hardeningConfig(false, false), database, &mocks.SchedulerMock{})
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/feedback/99/like", http.NoBody)
+		req.SetPathValue("id", "99")
+		req.SetPathValue("action", "like")
+		w := httptest.NewRecorder()
+		srv.feedbackHandler(w, req)
+		assert.Equal(t, http.StatusNotFound, w.Code)
+	})
+	t.Run("feedback missing item from reload", func(t *testing.T) {
+		database := &mocks.DatabaseMock{
+			UpdateItemFeedbackFunc: func(_ context.Context, _ int64, _ string) error { return nil },
+			GetClassifiedItemFunc: func(_ context.Context, id int64) (*domain.ClassifiedItem, error) {
+				return nil, fmt.Errorf("%w: item %d", repository.ErrItemNotFound, id)
+			},
+		}
+		srv := testServer(t, hardeningConfig(false, false), database, &mocks.SchedulerMock{TriggerPreferenceUpdateFunc: func() {}})
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/feedback/99/like", http.NoBody)
+		req.SetPathValue("id", "99")
+		req.SetPathValue("action", "like")
+		w := httptest.NewRecorder()
+		srv.feedbackHandler(w, req)
+		assert.Equal(t, http.StatusNotFound, w.Code)
+	})
+	t.Run("extract missing item", func(t *testing.T) {
+		database := &mocks.DatabaseMock{}
+		scheduler := &mocks.SchedulerMock{ExtractContentNowFunc: func(_ context.Context, id int64) error {
+			return fmt.Errorf("get item %d: %w", id, fmt.Errorf("%w: item %d", repository.ErrItemNotFound, id))
+		}}
+		srv := testServer(t, hardeningConfig(false, false), database, scheduler)
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/extract/99", http.NoBody)
+		req.SetPathValue("id", "99")
+		w := httptest.NewRecorder()
+		srv.extractHandler(w, req)
+		assert.Equal(t, http.StatusNotFound, w.Code)
+	})
+	t.Run("delete missing feed", func(t *testing.T) {
+		database := &mocks.DatabaseMock{DeleteFeedFunc: func(_ context.Context, id int64) error {
+			return fmt.Errorf("%w: feed %d", repository.ErrFeedNotFound, id)
+		}}
+		srv := testServer(t, hardeningConfig(false, false), database, &mocks.SchedulerMock{})
+		req := httptest.NewRequest(http.MethodDelete, "/api/v1/feeds/99", http.NoBody)
+		req.SetPathValue("id", "99")
+		w := httptest.NewRecorder()
+		srv.deleteFeedHandler(w, req)
+		assert.Equal(t, http.StatusNotFound, w.Code)
+	})
+	t.Run("content internal error is 500", func(t *testing.T) {
+		database := &mocks.DatabaseMock{GetClassifiedItemFunc: func(_ context.Context, _ int64) (*domain.ClassifiedItem, error) {
+			return nil, errors.New("db unavailable")
+		}}
+		srv := testServer(t, hardeningConfig(false, false), database, &mocks.SchedulerMock{})
+		req := httptest.NewRequest(http.MethodGet, "/api/v1/articles/99/content", http.NoBody)
+		req.SetPathValue("id", "99")
+		w := httptest.NewRecorder()
+		srv.articleContentHandler(w, req)
+		assert.Equal(t, http.StatusInternalServerError, w.Code)
+	})
 }

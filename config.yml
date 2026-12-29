@@ -3,7 +3,8 @@ app:
   version: "2.0.0"
   
 server:
-  listen: "${NEWSCOPE_LISTEN:-127.0.0.1:8080}"
+  # empty/unset falls back to 127.0.0.1:8080; docker-compose sets NEWSCOPE_LISTEN=:8080
+  listen: "${NEWSCOPE_LISTEN}"
   timeout: "30s"
   page_size: 50              # Articles per page for pagination
   base_url: "http://localhost:8080"  # Base URL for RSS feeds and external links

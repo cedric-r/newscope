@@ -337,7 +337,7 @@ func (fp *FeedProcessor) UpdateFeed(ctx context.Context, f *domain.Feed, process
 	parsedFeed, err := fp.parser.Parse(ctx, f.URL)
 	if err != nil {
 		lgr.Printf("[WARN] failed to parse feed %s: %v", feedID, err)
-		if err := fp.feedManager.UpdateFeedError(ctx, f.ID, err.Error()); err != nil {
+		if err := fp.feedManager.UpdateFeedError(ctx, f.ID, "Failed to fetch feed"); err != nil {
 			lgr.Printf("[WARN] failed to update error status for feed %s: %v", feedID, err)
 		}
 		return

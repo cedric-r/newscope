@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"time"
 )
@@ -103,32 +104,75 @@ func NewClient(timeout time.Duration, allowPrivate bool) *http.Client {
 	}
 }
 
+var (
+	ipv6GlobalUnicast = netip.MustParsePrefix("2000::/3")
+	blockedIPv6Ranges = []netip.Prefix{
+		netip.MustParsePrefix("64:ff9b::/96"),   // NAT64
+		netip.MustParsePrefix("64:ff9b:1::/48"), // local-use NAT64
+		netip.MustParsePrefix("2002::/16"),      // 6to4
+		netip.MustParsePrefix("2001::/32"),      // Teredo
+		netip.MustParsePrefix("2001:2::/48"),    // benchmarking
+		netip.MustParsePrefix("2001:10::/28"),   // ORCHID
+		netip.MustParsePrefix("2001:20::/28"),   // ORCHIDv2
+		netip.MustParsePrefix("2001:db8::/32"),  // documentation
+		netip.MustParsePrefix("100::/64"),       // discard-only
+		netip.MustParsePrefix("fec0::/10"),      // site-local
+	}
+)
+
 // IsPublicIP reports whether ip is a globally routable unicast address.
+// IPv4 special-purpose ranges are rejected individually; IPv6 is restricted to
+// the global unicast block 2000::/3 and then filtered for special-purpose ranges.
 func IsPublicIP(ip net.IP) bool {
 	if ip == nil {
 		return false
 	}
-	if v4 := ip.To4(); v4 != nil {
-		ip = v4
-		if v4[0] == 0 || v4[0] >= 240 {
+	addr, ok := netip.AddrFromSlice(ip)
+	if !ok {
+		return false
+	}
+	addr = addr.Unmap()
+	if addr.Is4() {
+		v4 := addr.As4()
+		if v4[0] == 0 || v4[0] == 10 || v4[0] == 127 || v4[0] >= 224 {
 			return false
 		}
 		if v4[0] == 100 && v4[1]&0xc0 == 64 { // 100.64.0.0/10 CGNAT
 			return false
 		}
-		if v4[0] == 192 && v4[1] == 0 && v4[2] == 0 { // 192.0.0.0/24
+		if v4[0] == 169 && v4[1] == 254 { // 169.254.0.0/16 link-local
 			return false
 		}
-		if v4[0] == 198 && v4[1]&0xfe == 18 { // 198.18.0.0/15 benchmarking
+		if v4[0] == 172 && v4[1] >= 16 && v4[1] <= 31 { // 172.16.0.0/12
+			return false
+		}
+		if v4[0] == 192 && v4[1] == 168 { // 192.168.0.0/16
+			return false
+		}
+		if v4[0] == 192 && v4[1] == 0 && (v4[2] == 0 || v4[2] == 2) { // 192.0.0.0/24 and 192.0.2.0/24
+			return false
+		}
+		if v4[0] == 192 && v4[1] == 88 && v4[2] == 99 { // 192.88.99.0/24 6to4 relay anycast
+			return false
+		}
+		if v4[0] == 198 && (v4[1]&0xfe) == 18 { // 198.18.0.0/15 benchmarking
+			return false
+		}
+		if v4[0] == 198 && v4[1] == 51 && v4[2] == 100 { // 198.51.100.0/24 documentation
+			return false
+		}
+		if v4[0] == 203 && v4[1] == 0 && v4[2] == 113 { // 203.0.113.0/24 documentation
+			return false
+		}
+		return true
+	}
+	if !addr.Is6() || !ipv6GlobalUnicast.Contains(addr) {
+		return false
+	}
+	for _, prefix := range blockedIPv6Ranges {
+		if prefix.Contains(addr) {
 			return false
 		}
 	}
-	if len(ip) == net.IPv6len && ip[0] == 0xfe && ip[1]&0xc0 == 0xc0 { // fec0::/10 site-local
-		return false
-	}
-	if ip.IsUnspecified() || ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast() ||
-		ip.IsLinkLocalMulticast() || ip.IsInterfaceLocalMulticast() || ip.IsMulticast() {
-		return false
-	}
-	return ip.IsGlobalUnicast()
+	return true
 }

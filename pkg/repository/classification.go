@@ -292,8 +292,16 @@ func (r *ClassificationRepository) UpdateItemFeedback(ctx context.Context, itemI
 		SET user_feedback = ?, feedback_at = datetime('now')
 		WHERE id = ?
 	`
-	if _, err := tx.ExecContext(ctx, query, string(feedback.Type), itemID); err != nil {
+	result, err := tx.ExecContext(ctx, query, string(feedback.Type), itemID)
+	if err != nil {
 		return fmt.Errorf("update item feedback: %w", err)
+	}
+	affected, err := result.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("feedback rows affected: %w", err)
+	}
+	if affected == 0 {
+		return fmt.Errorf("%w: item %d", ErrItemNotFound, itemID)
 	}
 
 	// adjust score based on feedback

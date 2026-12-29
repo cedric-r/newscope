@@ -3,8 +3,10 @@ package content
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"strings"
@@ -27,6 +29,7 @@ const (
 type clientError struct {
 	code    int
 	message string
+	cause   error
 }
 
 func (e *clientError) Error() string {
@@ -34,6 +37,10 @@ func (e *clientError) Error() string {
 		return e.message
 	}
 	return fmt.Sprintf("client error: %d", e.code)
+}
+
+func (e *clientError) Unwrap() error {
+	return e.cause
 }
 
 // HTTPExtractor extracts article content from URLs using trafilatura
@@ -151,6 +158,19 @@ func (e *HTTPExtractor) Extract(ctx context.Context, urlStr string) (*ExtractRes
 		// fetch content
 		resp, err := e.client.Do(req)
 		if err != nil {
+			if errors.Is(err, safehttp.ErrBlockedAddress) {
+				termErr.code = 0
+				termErr.message = err.Error()
+				termErr.cause = err
+				return termErr
+			}
+			var dnsErr *net.DNSError
+			if errors.As(err, &dnsErr) && !dnsErr.IsTimeout && !dnsErr.IsTemporary {
+				termErr.code = 0
+				termErr.message = fmt.Sprintf("resolve host: %v", dnsErr.Err)
+				termErr.cause = err
+				return termErr
+			}
 			// network errors are retryable
 			return fmt.Errorf("fetch URL %s: %w", urlStr, err)
 		}

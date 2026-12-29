@@ -3,7 +3,6 @@ package server
 import (
 	"log"
 	"net/http"
-	"strconv"
 
 	"github.com/umputun/newscope/pkg/domain"
 	"github.com/umputun/newscope/pkg/feed"
@@ -21,11 +20,10 @@ func (s *Server) rssHandler(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// get min score from query params, default to 5.0
-	minScore := defaultMinScore
-	if scoreStr := r.URL.Query().Get("min_score"); scoreStr != "" {
-		if score, err := strconv.ParseFloat(scoreStr, 64); err == nil {
-			minScore = score
-		}
+	minScore, err := parseScore(r.URL.Query().Get("min_score"), defaultMinScore)
+	if err != nil {
+		http.Error(w, "Invalid min_score", http.StatusBadRequest)
+		return
 	}
 
 	// get base URL from config

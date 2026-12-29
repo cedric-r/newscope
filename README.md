@@ -201,7 +201,7 @@ Create `config.yml`:
 
 ```yaml
 server:
-  listen: "127.0.0.1:8080"           # use :8080 inside a container (docker-compose sets NEWSCOPE_LISTEN)
+  listen: "${NEWSCOPE_LISTEN}"       # empty/unset -> 127.0.0.1:8080; container sets NEWSCOPE_LISTEN=:8080
   base_url: "http://localhost:8080"  # Change for production
   hide_read: false                  # Hide read articles and show Mark Read controls
   hide_voted: false                 # Hide liked/disliked articles

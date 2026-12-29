@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
@@ -10,6 +11,9 @@ import (
 
 	"github.com/umputun/newscope/pkg/domain"
 )
+
+// ErrFeedNotFound is returned when a feed does not exist.
+var ErrFeedNotFound = errors.New("feed not found")
 
 // FeedRepository handles feed-related database operations
 type FeedRepository struct {
@@ -197,9 +201,16 @@ func (r *FeedRepository) UpdateFeed(ctx context.Context, feedID int64, title str
 
 // DeleteFeed removes a feed and all its items
 func (r *FeedRepository) DeleteFeed(ctx context.Context, id int64) error {
-	_, err := r.db.ExecContext(ctx, "DELETE FROM feeds WHERE id = ?", id)
+	result, err := r.db.ExecContext(ctx, "DELETE FROM feeds WHERE id = ?", id)
 	if err != nil {
 		return fmt.Errorf("delete feed: %w", err)
+	}
+	affected, err := result.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("delete feed rows affected: %w", err)
+	}
+	if affected == 0 {
+		return fmt.Errorf("%w: feed %d", ErrFeedNotFound, id)
 	}
 	return nil
 }

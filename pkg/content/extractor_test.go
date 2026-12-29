@@ -683,3 +683,20 @@ func TestHTTPExtractor_Extract_NoContentIsTerminal(t *testing.T) {
 	require.Error(t, err)
 	assert.Equal(t, int32(1), atomic.LoadInt32(&hits), "empty extraction must not be retried")
 }
+
+func TestHTTPExtractor_Extract_BlockedAddressIsTerminal(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		_, _ = w.Write([]byte("<html><body><article><p>" + strings.Repeat("content ", 50) + "</p></article></body></html>"))
+	}))
+	defer server.Close()
+
+	extractor := NewHTTPExtractor(5*time.Second, "TestBot/1.0")
+	extractor.SetRetryConfig(5, 500*time.Millisecond, 500*time.Millisecond, 0)
+	localhostURL := strings.Replace(server.URL, "127.0.0.1", "localhost", 1)
+	start := time.Now()
+	_, err := extractor.Extract(context.Background(), localhostURL)
+	require.Error(t, err)
+	assert.ErrorIs(t, err, safehttp.ErrBlockedAddress)
+	assert.Less(t, time.Since(start), time.Second, "blocked address must not trigger backoff retries")
+}

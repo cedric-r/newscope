@@ -450,3 +450,31 @@ func TestConfig_ValidateEdgeCases(t *testing.T) {
 		assert.NoError(t, err)
 	})
 }
+
+func TestLoad_ListenEnvExpansion(t *testing.T) {
+	configContent := `
+server:
+  listen: "${NEWSCOPE_LISTEN}"
+llm:
+  endpoint: http://localhost:11434/v1
+  api_key: test-api-key
+  model: llama3
+`
+	tmpDir := t.TempDir()
+	configPath := filepath.Join(tmpDir, "listen-config.yml")
+	require.NoError(t, os.WriteFile(configPath, []byte(configContent), 0o600))
+
+	t.Run("env set overrides listen", func(t *testing.T) {
+		t.Setenv("NEWSCOPE_LISTEN", ":8080")
+		cfg, err := Load(configPath)
+		require.NoError(t, err)
+		assert.Equal(t, ":8080", cfg.Server.Listen)
+	})
+
+	t.Run("env unset falls back to loopback default", func(t *testing.T) {
+		t.Setenv("NEWSCOPE_LISTEN", "")
+		cfg, err := Load(configPath)
+		require.NoError(t, err)
+		assert.Equal(t, "127.0.0.1:8080", cfg.Server.Listen)
+	})
+}

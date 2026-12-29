@@ -2,8 +2,10 @@ package repository
 
 import (
 	"context"
+	"database/sql"
 	"database/sql/driver"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"time"
 
@@ -144,6 +146,9 @@ func (r *ItemRepository) GetItem(ctx context.Context, id int64) (*domain.Item, e
 	var sqlItem itemSQL
 	err := r.db.GetContext(ctx, &sqlItem, "SELECT * FROM items WHERE id = ?", id)
 	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, fmt.Errorf("%w: item %d", ErrItemNotFound, id)
+		}
 		return nil, fmt.Errorf("get item: %w", err)
 	}
 	return r.toDomainItem(&sqlItem), nil
@@ -365,6 +370,9 @@ func (r *ItemRepository) GetItemWithExtractedContent(ctx context.Context, id int
 	var sqlItem itemSQL
 	err := r.db.GetContext(ctx, &sqlItem, "SELECT * FROM items WHERE id = ?", id)
 	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, fmt.Errorf("%w: item %d", ErrItemNotFound, id)
+		}
 		return nil, fmt.Errorf("get item with extracted content: %w", err)
 	}
 

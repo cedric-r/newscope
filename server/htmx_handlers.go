@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"net/http"
@@ -13,6 +14,7 @@ import (
 
 	"github.com/umputun/newscope/pkg/config"
 	"github.com/umputun/newscope/pkg/domain"
+	"github.com/umputun/newscope/pkg/repository"
 )
 
 const (
@@ -127,11 +129,10 @@ func (s *Server) articlesHandler(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 
 	// get query parameters
-	minScore := 0.0
-	if scoreStr := r.URL.Query().Get("score"); scoreStr != "" {
-		if score, err := strconv.ParseFloat(scoreStr, 64); err == nil {
-			minScore = score
-		}
+	minScore, err := parseScore(r.URL.Query().Get("score"), 0)
+	if err != nil {
+		s.respondWithError(w, http.StatusBadRequest, "Invalid score filter", err)
+		return
 	}
 	topic := r.URL.Query().Get("topic")
 	feedName := r.URL.Query().Get("feed")
@@ -492,7 +493,11 @@ func (s *Server) articleContentHandler(w http.ResponseWriter, r *http.Request) {
 	// get the article with classification
 	article, err := s.db.GetClassifiedItem(ctx, id)
 	if err != nil {
-		s.respondWithError(w, http.StatusNotFound, "Article not found", err)
+		if errors.Is(err, repository.ErrItemNotFound) {
+			s.respondWithError(w, http.StatusNotFound, "Article not found", err)
+			return
+		}
+		s.respondWithError(w, http.StatusInternalServerError, "Failed to load article", err)
 		return
 	}
 
@@ -869,11 +874,10 @@ func (s *Server) searchHandler(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// get query parameters (same as articles handler)
-	minScore := 0.0
-	if scoreStr := r.URL.Query().Get("score"); scoreStr != "" {
-		if score, err := strconv.ParseFloat(scoreStr, 64); err == nil {
-			minScore = score
-		}
+	minScore, err := parseScore(r.URL.Query().Get("score"), 0)
+	if err != nil {
+		s.respondWithError(w, http.StatusBadRequest, "Invalid score filter", err)
+		return
 	}
 	topic := r.URL.Query().Get("topic")
 	feedName := r.URL.Query().Get("feed")

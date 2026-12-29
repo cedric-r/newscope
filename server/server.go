@@ -293,6 +293,7 @@ func (s *Server) Run(ctx context.Context) error {
 // setupMiddleware configures standard middleware for the server
 func (s *Server) setupMiddleware() {
 	s.router.Use(securityHeaders)
+	s.router.Use(rateLimitMiddleware(20, 100))
 	s.router.Use(rest.AppInfo("newscope", "umputun", s.version))
 	s.router.Use(rest.Ping)
 
@@ -301,7 +302,6 @@ func (s *Server) setupMiddleware() {
 	}
 
 	s.router.Use(rest.Recoverer(lgr.Default()))
-	s.router.Use(rateLimitMiddleware(20, 100))
 	s.router.Use(rest.Throttle(defaultThrottleLimit))
 	// cross-origin check runs before the size limit, which reads the body into memory
 	s.router.Use(http.NewCrossOriginProtection().Handler)
@@ -320,7 +320,28 @@ func securityHeaders(next http.Handler) http.Handler {
 	})
 }
 
-// rateLimitMiddleware is a small in-memory token bucket keyed by remote address.
+// rateLimitKey returns the client key used for rate limiting. X-Forwarded-For is
+// honored only when the request comes from a loopback reverse proxy (Apache in
+// the documented deployment); direct clients cannot spoof the key.
+func rateLimitKey(r *http.Request) string {
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		host = r.RemoteAddr
+	}
+	if ip := net.ParseIP(host); ip != nil && ip.IsLoopback() {
+		if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
+			parts := strings.Split(xff, ",")
+			for i := len(parts) - 1; i >= 0; i-- {
+				if candidate := strings.TrimSpace(parts[i]); candidate != "" {
+					return candidate
+				}
+			}
+		}
+	}
+	return host
+}
+
+// rateLimitMiddleware is a small in-memory token bucket keyed by client address.
 func rateLimitMiddleware(ratePerSecond float64, burst int) func(http.Handler) http.Handler {
 	type bucket struct {
 		tokens float64
@@ -330,16 +351,13 @@ func rateLimitMiddleware(ratePerSecond float64, burst int) func(http.Handler) ht
 	buckets := make(map[string]*bucket)
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			host, _, err := net.SplitHostPort(r.RemoteAddr)
-			if err != nil {
-				host = r.RemoteAddr
-			}
+			client := rateLimitKey(r)
 			now := time.Now()
 			mu.Lock()
-			b, ok := buckets[host]
+			b, ok := buckets[client]
 			if !ok {
 				b = &bucket{tokens: float64(burst), last: now}
-				buckets[host] = b
+				buckets[client] = b
 			}
 			b.tokens = min(float64(burst), b.tokens+now.Sub(b.last).Seconds()*ratePerSecond)
 			b.last = now
@@ -348,7 +366,11 @@ func rateLimitMiddleware(ratePerSecond float64, burst int) func(http.Handler) ht
 				b.tokens--
 			}
 			if len(buckets) > 10000 {
-				clear(buckets)
+				for key, existing := range buckets {
+					if now.Sub(existing.last) > 5*time.Minute {
+						delete(buckets, key)
+					}
+				}
 			}
 			mu.Unlock()
 			if !allowed {

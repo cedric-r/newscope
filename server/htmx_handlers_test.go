@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"html/template"
 	"net/http"
 	"net/http/httptest"
@@ -18,6 +19,7 @@ import (
 
 	"github.com/umputun/newscope/pkg/config"
 	"github.com/umputun/newscope/pkg/domain"
+	"github.com/umputun/newscope/pkg/repository"
 	"github.com/umputun/newscope/server/mocks"
 )
 
@@ -532,7 +534,7 @@ func TestServer_ArticleContentHandler_Errors(t *testing.T) {
 	t.Run("article not found", func(t *testing.T) {
 		database := &mocks.DatabaseMock{
 			GetClassifiedItemFunc: func(ctx context.Context, itemID int64) (*domain.ClassifiedItem, error) {
-				return nil, errors.New("article not found")
+				return nil, fmt.Errorf("%w: item %d", repository.ErrItemNotFound, itemID)
 			},
 		}
 		scheduler := &mocks.SchedulerMock{
