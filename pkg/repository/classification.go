@@ -114,6 +114,9 @@ func (r *ClassificationRepository) GetClassifiedItems(ctx context.Context, filte
 	if filter.HideRead {
 		query += ` AND i.read_at IS NULL`
 	}
+	if filter.HideVoted && !filter.ShowLikedOnly {
+		query += ` AND (i.user_feedback IS NULL OR i.user_feedback NOT IN ('like', 'dislike'))`
+	}
 
 	// add topic filter if specified
 	if filter.Topic != "" {
@@ -502,6 +505,9 @@ func (r *ClassificationRepository) GetClassifiedItemsCount(ctx context.Context, 
 	if filter.HideRead {
 		query += ` AND i.read_at IS NULL`
 	}
+	if filter.HideVoted && !filter.ShowLikedOnly {
+		query += ` AND (i.user_feedback IS NULL OR i.user_feedback NOT IN ('like', 'dislike'))`
+	}
 
 	// add topic filter if specified
 	if filter.Topic != "" {
@@ -578,6 +584,9 @@ func (r *ClassificationRepository) buildSearchWhereClause(searchQuery string, fi
 	// hide read items when configured
 	if filter.HideRead {
 		whereClause += ` AND i.read_at IS NULL`
+	}
+	if filter.HideVoted && !filter.ShowLikedOnly {
+		whereClause += ` AND (i.user_feedback IS NULL OR i.user_feedback NOT IN ('like', 'dislike'))`
 	}
 
 	// add score filter

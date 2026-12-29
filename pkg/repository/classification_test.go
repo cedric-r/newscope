@@ -1516,3 +1516,53 @@ func TestClassificationRepository_HideReadAndMarkRead(t *testing.T) {
 
 	assert.Error(t, repos.Classification.MarkItemRead(ctx, 999999, true))
 }
+
+func TestClassificationRepository_HideVoted(t *testing.T) {
+	repos, cleanup := setupTestDB(t)
+	defer cleanup()
+
+	ctx := context.Background()
+	feed := createTestFeed(t, repos, "Hide Voted Feed")
+
+	items := []domain.Item{
+		{FeedID: feed.ID, GUID: "voted-1", Title: "Voted Article One", Link: "https://example.com/voted-1", Description: "liked", Published: time.Now().Add(-3 * time.Hour)},
+		{FeedID: feed.ID, GUID: "voted-2", Title: "Voted Article Two", Link: "https://example.com/voted-2", Description: "disliked", Published: time.Now().Add(-2 * time.Hour)},
+		{FeedID: feed.ID, GUID: "voted-3", Title: "Voted Article Three", Link: "https://example.com/voted-3", Description: "not voted", Published: time.Now().Add(-1 * time.Hour)},
+	}
+	for i := range items {
+		require.NoError(t, repos.Item.CreateItem(ctx, &items[i]))
+		require.NoError(t, repos.Item.UpdateItemClassification(ctx, items[i].ID, &domain.Classification{
+			GUID: items[i].GUID, Score: 7.5, Explanation: "relevant", Topics: []string{"test"}, Summary: "summary",
+		}))
+	}
+	require.NoError(t, repos.Classification.UpdateItemFeedback(ctx, items[0].ID, &domain.Feedback{Type: domain.FeedbackLike}))
+	require.NoError(t, repos.Classification.UpdateItemFeedback(ctx, items[1].ID, &domain.Feedback{Type: domain.FeedbackDislike}))
+
+	filter := &domain.ItemFilter{MinScore: 0, SortBy: "published", Limit: 10, HideVoted: true}
+	visible, err := repos.Classification.GetClassifiedItems(ctx, filter)
+	require.NoError(t, err)
+	require.Len(t, visible, 1)
+	assert.Equal(t, "voted-3", visible[0].GUID)
+
+	count, err := repos.Classification.GetClassifiedItemsCount(ctx, filter)
+	require.NoError(t, err)
+	assert.Equal(t, 1, count)
+
+	search, err := repos.Classification.SearchItems(ctx, "Voted", filter)
+	require.NoError(t, err)
+	require.Len(t, search, 1)
+	assert.Equal(t, "voted-3", search[0].GUID)
+
+	// liked-only view overrides hide_voted so liked articles can still be reviewed
+	filter.ShowLikedOnly = true
+	liked, err := repos.Classification.GetClassifiedItems(ctx, filter)
+	require.NoError(t, err)
+	require.Len(t, liked, 1)
+	assert.Equal(t, "voted-1", liked[0].GUID)
+
+	filter.ShowLikedOnly = false
+	filter.HideVoted = false
+	all, err := repos.Classification.GetClassifiedItems(ctx, filter)
+	require.NoError(t, err)
+	assert.Len(t, all, 3)
+}

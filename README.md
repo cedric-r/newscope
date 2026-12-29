@@ -202,6 +202,7 @@ server:
   listen: ":8080"
   base_url: "http://localhost:8080"  # Change for production
   hide_read: false                  # Set true to mark articles read on open and hide them
+  hide_voted: false                 # Set true to hide articles after like/dislike feedback
 
 database:
   dsn: "./var/newscope.db"
@@ -221,8 +222,11 @@ schedule:
 
 Read state is recorded when an article's title link is opened (or its content is
 shown in-app). With `server.hide_read: true`, read articles are excluded from
-the article list, search results and generated RSS feeds. Read items stay in
-the database; set the option back to `false` and restart to see them again.
+the article list, search results and generated RSS feeds. With
+`server.hide_voted: true`, articles that received a like or dislike are hidden
+the same way (the "Liked" filter still overrides this so you can review liked
+articles). Read/voted items stay in the database; set the option back to
+`false` and restart to see them again.
 
 llm:
   endpoint: "https://api.openai.com/v1"

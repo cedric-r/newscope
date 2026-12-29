@@ -117,6 +117,7 @@ func (s *Server) articlesHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	showLikedOnly := r.URL.Query().Get("liked") == "true" || r.URL.Query().Get("liked") == "on"
 	hideRead := s.config.GetFullConfig().Server.HideRead
+	hideVoted := s.config.GetFullConfig().Server.HideVoted
 
 	// get page parameter
 	page := 1
@@ -137,6 +138,7 @@ func (s *Server) articlesHandler(w http.ResponseWriter, r *http.Request) {
 		Page:          page,
 		ShowLikedOnly: showLikedOnly,
 		HideRead:      hideRead,
+		HideVoted:     hideVoted,
 	}
 	articles, err := s.db.GetClassifiedItemsWithFilters(ctx, req)
 	if err != nil {
@@ -844,6 +846,7 @@ func (s *Server) searchHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	showLikedOnly := r.URL.Query().Get("liked") == "true" || r.URL.Query().Get("liked") == "on"
 	hideRead := s.config.GetFullConfig().Server.HideRead
+	hideVoted := s.config.GetFullConfig().Server.HideVoted
 
 	// get page parameter
 	page := 1
@@ -864,6 +867,7 @@ func (s *Server) searchHandler(w http.ResponseWriter, r *http.Request) {
 		Page:          page,
 		ShowLikedOnly: showLikedOnly,
 		HideRead:      hideRead,
+		HideVoted:     hideVoted,
 	}
 	articles, err := s.db.SearchItems(ctx, searchQuery, req)
 	if err != nil {

@@ -96,8 +96,10 @@ func (s *Server) feedbackHandler(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 
-		// if article no longer meets score threshold after feedback, remove it
-		if article.GetRelevanceScore() < minScore {
+		// remove the card when it no longer meets the score threshold, or when
+		// the hide_voted option is enabled
+		hideVoted := s.config.GetFullConfig().Server.HideVoted
+		if article.GetRelevanceScore() < minScore || hideVoted {
 			// return empty response to remove the article from the list
 			w.WriteHeader(http.StatusOK)
 			return

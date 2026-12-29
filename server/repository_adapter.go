@@ -130,6 +130,7 @@ func (r *RepositoryAdapter) GetClassifiedItemsWithFilters(ctx context.Context, r
 		Offset:        offset,
 		ShowLikedOnly: req.ShowLikedOnly,
 		HideRead:      req.HideRead,
+		HideVoted:     req.HideVoted,
 	}
 
 	// get items from repository
@@ -159,6 +160,7 @@ func (r *RepositoryAdapter) GetClassifiedItemsCount(ctx context.Context, req dom
 		Limit:         req.Limit,
 		ShowLikedOnly: req.ShowLikedOnly,
 		HideRead:      req.HideRead,
+		HideVoted:     req.HideVoted,
 	}
 
 	return r.classificationRepo.GetClassifiedItemsCount(ctx, filter)
@@ -286,6 +288,7 @@ func (r *RepositoryAdapter) SearchItems(ctx context.Context, searchQuery string,
 		Offset:        offset,
 		ShowLikedOnly: req.ShowLikedOnly,
 		HideRead:      req.HideRead,
+		HideVoted:     req.HideVoted,
 	}
 
 	// get items from repository
@@ -315,6 +318,7 @@ func (r *RepositoryAdapter) GetSearchItemsCount(ctx context.Context, searchQuery
 		Limit:         req.Limit,
 		ShowLikedOnly: req.ShowLikedOnly,
 		HideRead:      req.HideRead,
+		HideVoted:     req.HideVoted,
 	}
 
 	return r.classificationRepo.GetSearchItemsCount(ctx, searchQuery, filter)

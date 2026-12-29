@@ -8,6 +8,7 @@ server:
   page_size: 50              # Articles per page for pagination
   base_url: "http://localhost:8080"  # Base URL for RSS feeds and external links
   hide_read: false           # Hide articles from lists, search and RSS after they are marked read
+  hide_voted: false          # Hide articles from lists, search and RSS after they are voted on
 
 database:
   dsn: "./var/newscope.db"

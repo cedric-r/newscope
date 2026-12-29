@@ -34,11 +34,12 @@ func (s *Server) rssHandler(w http.ResponseWriter, r *http.Request) {
 
 	// get classified items (hide read articles when configured)
 	items, err := s.db.GetClassifiedItemsWithFilters(ctx, domain.ArticlesRequest{
-		MinScore: minScore,
-		Topic:    topic,
-		SortBy:   "published",
-		Limit:    defaultRSSLimit,
-		HideRead: cfg.Server.HideRead,
+		MinScore:  minScore,
+		Topic:     topic,
+		SortBy:    "published",
+		Limit:     defaultRSSLimit,
+		HideRead:  cfg.Server.HideRead,
+		HideVoted: cfg.Server.HideVoted,
 	})
 	if err != nil {
 		log.Printf("[ERROR] failed to get items for RSS: %v", err)

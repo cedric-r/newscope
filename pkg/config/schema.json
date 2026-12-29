@@ -110,6 +110,11 @@
               "type": "boolean",
               "description": "Hide articles from lists and feeds after they have been read",
               "default": false
+            },
+            "hide_voted": {
+              "type": "boolean",
+              "description": "Hide articles from lists and feeds after they are voted on",
+              "default": false
             }
           },
           "additionalProperties": false,
@@ -119,7 +124,8 @@
             "timeout",
             "page_size",
             "base_url",
-            "hide_read"
+            "hide_read",
+            "hide_voted"
           ],
           "description": "Server configuration"
         },

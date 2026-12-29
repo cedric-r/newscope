@@ -158,6 +158,7 @@ type ItemFilter struct {
 	OnlyClassified bool
 	ShowLikedOnly  bool
 	HideRead       bool
+	HideVoted      bool
 }
 
 // ArticlesRequest holds parameters for fetching articles
@@ -170,6 +171,7 @@ type ArticlesRequest struct {
 	Page          int
 	ShowLikedOnly bool
 	HideRead      bool
+	HideVoted     bool
 }
 
 // PaginatedResponse represents a paginated response with metadata
