@@ -120,6 +120,11 @@
               "type": "boolean",
               "description": "Hide articles from lists and feeds after they have been visited",
               "default": false
+            },
+            "mark_read_visited": {
+              "type": "boolean",
+              "description": "Automatically mark articles as read when they are visited/clicked",
+              "default": true
             }
           },
           "additionalProperties": false,
@@ -131,7 +136,8 @@
             "base_url",
             "hide_read",
             "hide_voted",
-            "hide_visited"
+            "hide_visited",
+            "mark_read_visited"
           ],
           "description": "Server configuration"
         },

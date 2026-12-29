@@ -62,10 +62,11 @@ type Server struct {
 	pageTemplates map[string]*template.Template
 	router        *routegroup.Bundle
 
-	visibilityMu sync.RWMutex
-	hideRead     bool
-	hideVoted    bool
-	hideVisited  bool
+	visibilityMu    sync.RWMutex
+	hideRead        bool
+	hideVoted       bool
+	hideVisited     bool
+	markReadVisited bool
 }
 
 // Database interface for server operations
@@ -253,27 +254,29 @@ func New(cfg ConfigProvider, database Database, scheduler Scheduler, version str
 		pageTemplates[pageName] = tmpl
 	}
 
-	hideRead, hideVoted, hideVisited := false, false, false
+	hideRead, hideVoted, hideVisited, markReadVisited := false, false, false, false
 	if cfg != nil {
 		if full := cfg.GetFullConfig(); full != nil {
 			hideRead = full.Server.HideRead
 			hideVoted = full.Server.HideVoted
 			hideVisited = full.Server.HideVisited
+			markReadVisited = full.Server.MarkReadVisited
 		}
 	}
 
 	s := &Server{
-		config:        cfg,
-		db:            database,
-		scheduler:     scheduler,
-		version:       version,
-		debug:         debug,
-		router:        routegroup.New(http.NewServeMux()),
-		templates:     templates,
-		pageTemplates: pageTemplates,
-		hideRead:      hideRead,
-		hideVoted:     hideVoted,
-		hideVisited:   hideVisited,
+		config:          cfg,
+		db:              database,
+		scheduler:       scheduler,
+		version:         version,
+		debug:           debug,
+		router:          routegroup.New(http.NewServeMux()),
+		templates:       templates,
+		pageTemplates:   pageTemplates,
+		hideRead:        hideRead,
+		hideVoted:       hideVoted,
+		hideVisited:     hideVisited,
+		markReadVisited: markReadVisited,
 	}
 
 	s.setupMiddleware()
@@ -502,6 +505,7 @@ func (s *Server) setupRoutes() {
 		r.HandleFunc("POST /settings/hide-read", s.hideReadToggleHandler)
 		r.HandleFunc("POST /settings/hide-voted", s.hideVotedToggleHandler)
 		r.HandleFunc("POST /settings/hide-visited", s.hideVisitedToggleHandler)
+		r.HandleFunc("POST /settings/mark-read-visited", s.markReadVisitedToggleHandler)
 	})
 
 	// RSS routes

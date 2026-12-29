@@ -29,6 +29,13 @@ func (s *Server) hideVisitedEnabled() bool {
 	return s.hideVisited
 }
 
+// markReadVisitedEnabled returns whether clicking an article also marks it read.
+func (s *Server) markReadVisitedEnabled() bool {
+	s.visibilityMu.RLock()
+	defer s.visibilityMu.RUnlock()
+	return s.markReadVisited
+}
+
 func (s *Server) setHideReadEnabled(enabled bool) {
 	s.visibilityMu.Lock()
 	s.hideRead = enabled
@@ -47,15 +54,22 @@ func (s *Server) setHideVisitedEnabled(enabled bool) {
 	s.visibilityMu.Unlock()
 }
 
+func (s *Server) setMarkReadVisitedEnabled(enabled bool) {
+	s.visibilityMu.Lock()
+	s.markReadVisited = enabled
+	s.visibilityMu.Unlock()
+}
+
 // LoadVisibilitySettings loads persisted runtime visibility overrides. Missing
 // DB settings leave the config.yml defaults in place.
 func (s *Server) LoadVisibilitySettings(ctx context.Context) {
 	cfg := s.config.GetFullConfig()
-	hideRead, hideVoted, hideVisited := false, false, false
+	hideRead, hideVoted, hideVisited, markReadVisited := false, false, false, false
 	if cfg != nil {
 		hideRead = cfg.Server.HideRead
 		hideVoted = cfg.Server.HideVoted
 		hideVisited = cfg.Server.HideVisited
+		markReadVisited = cfg.Server.MarkReadVisited
 	}
 
 	if value, err := s.db.GetSetting(ctx, domain.SettingHideRead); err != nil {
@@ -73,11 +87,17 @@ func (s *Server) LoadVisibilitySettings(ctx context.Context) {
 	} else if value != "" {
 		hideVisited = value == "true"
 	}
+	if value, err := s.db.GetSetting(ctx, domain.SettingMarkReadVisited); err != nil {
+		log.Printf("[WARN] failed to load %s setting: %v", domain.SettingMarkReadVisited, err)
+	} else if value != "" {
+		markReadVisited = value == "true"
+	}
 
 	s.visibilityMu.Lock()
 	s.hideRead = hideRead
 	s.hideVoted = hideVoted
 	s.hideVisited = hideVisited
+	s.markReadVisited = markReadVisited
 	s.visibilityMu.Unlock()
 }
 
@@ -97,6 +117,11 @@ func (s *Server) hideVisitedToggleHandler(w http.ResponseWriter, r *http.Request
 	s.toggleVisibilitySetting(w, r, domain.SettingHideVisited)
 }
 
+// markReadVisitedToggleHandler toggles whether visiting marks articles read.
+func (s *Server) markReadVisitedToggleHandler(w http.ResponseWriter, r *http.Request) {
+	s.toggleVisibilitySetting(w, r, domain.SettingMarkReadVisited)
+}
+
 func (s *Server) toggleVisibilitySetting(w http.ResponseWriter, r *http.Request, key string) {
 	ctx := r.Context()
 	var current bool
@@ -107,6 +132,8 @@ func (s *Server) toggleVisibilitySetting(w http.ResponseWriter, r *http.Request,
 		current = s.hideVotedEnabled()
 	case domain.SettingHideVisited:
 		current = s.hideVisitedEnabled()
+	case domain.SettingMarkReadVisited:
+		current = s.markReadVisitedEnabled()
 	default:
 		s.respondWithError(w, http.StatusBadRequest, "Unknown visibility setting", nil)
 		return
@@ -129,16 +156,20 @@ func (s *Server) toggleVisibilitySetting(w http.ResponseWriter, r *http.Request,
 		s.setHideVotedEnabled(newValue)
 	case domain.SettingHideVisited:
 		s.setHideVisitedEnabled(newValue)
+	case domain.SettingMarkReadVisited:
+		s.setMarkReadVisitedEnabled(newValue)
 	}
 
 	data := struct {
-		HideRead    bool
-		HideVoted   bool
-		HideVisited bool
+		HideRead        bool
+		HideVoted       bool
+		HideVisited     bool
+		MarkReadVisited bool
 	}{
-		HideRead:    s.hideReadEnabled(),
-		HideVoted:   s.hideVotedEnabled(),
-		HideVisited: s.hideVisitedEnabled(),
+		HideRead:        s.hideReadEnabled(),
+		HideVoted:       s.hideVotedEnabled(),
+		HideVisited:     s.hideVisitedEnabled(),
+		MarkReadVisited: s.markReadVisitedEnabled(),
 	}
 	if err := s.templates.ExecuteTemplate(w, "visibility-settings", data); err != nil {
 		s.respondWithError(w, http.StatusInternalServerError, "Failed to render visibility settings", err)

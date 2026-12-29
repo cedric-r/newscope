@@ -228,17 +228,18 @@ func (s *Server) articlesHandler(w http.ResponseWriter, r *http.Request) {
 	// prepare template data for full page render
 	data := struct {
 		commonPageData
-		Articles      []domain.ClassifiedItem
-		ArticleCount  int
-		TotalCount    int
-		Topics        []string
-		Feeds         []string
-		MinScore      float64
-		SelectedTopic string
-		SelectedFeed  string
-		ShowLikedOnly bool
-		HideRead      bool
-		HideVisited   bool
+		Articles        []domain.ClassifiedItem
+		ArticleCount    int
+		TotalCount      int
+		Topics          []string
+		Feeds           []string
+		MinScore        float64
+		SelectedTopic   string
+		SelectedFeed    string
+		ShowLikedOnly   bool
+		HideRead        bool
+		HideVisited     bool
+		MarkReadVisited bool
 		// pagination
 		CurrentPage int
 		TotalPages  int
@@ -254,17 +255,18 @@ func (s *Server) articlesHandler(w http.ResponseWriter, r *http.Request) {
 			SearchQuery:  "",
 			SelectedSort: sortBy,
 		},
-		Articles:      articles,
-		ArticleCount:  len(articles),
-		TotalCount:    totalCount,
-		Topics:        topics,
-		Feeds:         feeds,
-		MinScore:      minScore,
-		SelectedTopic: topic,
-		SelectedFeed:  feedName,
-		ShowLikedOnly: showLikedOnly,
-		HideRead:      hideRead,
-		HideVisited:   hideVisited,
+		Articles:        articles,
+		ArticleCount:    len(articles),
+		TotalCount:      totalCount,
+		Topics:          topics,
+		Feeds:           feeds,
+		MinScore:        minScore,
+		SelectedTopic:   topic,
+		SelectedFeed:    feedName,
+		ShowLikedOnly:   showLikedOnly,
+		HideRead:        hideRead,
+		HideVisited:     hideVisited,
+		MarkReadVisited: s.markReadVisitedEnabled(),
 		// pagination
 		CurrentPage: page,
 		TotalPages:  totalPages,
@@ -410,6 +412,7 @@ func (s *Server) settingsHandler(w http.ResponseWriter, r *http.Request) {
 		HideRead        bool
 		HideVoted       bool
 		HideVisited     bool
+		MarkReadVisited bool
 		PreferredTopics []string
 		AvoidedTopics   []string
 		AvailableTopics []string
@@ -424,6 +427,7 @@ func (s *Server) settingsHandler(w http.ResponseWriter, r *http.Request) {
 		HideRead:        s.hideReadEnabled(),
 		HideVoted:       s.hideVotedEnabled(),
 		HideVisited:     s.hideVisitedEnabled(),
+		MarkReadVisited: s.markReadVisitedEnabled(),
 		PreferredTopics: preferredTopics,
 		AvoidedTopics:   avoidedTopics,
 		AvailableTopics: availableTopics,
@@ -984,17 +988,18 @@ func (s *Server) searchHandler(w http.ResponseWriter, r *http.Request) {
 	// prepare template data for full page render
 	data := struct {
 		commonPageData
-		Articles      []domain.ClassifiedItem
-		ArticleCount  int
-		TotalCount    int
-		Topics        []string
-		Feeds         []string
-		MinScore      float64
-		SelectedTopic string
-		SelectedFeed  string
-		ShowLikedOnly bool
-		HideRead      bool
-		HideVisited   bool
+		Articles        []domain.ClassifiedItem
+		ArticleCount    int
+		TotalCount      int
+		Topics          []string
+		Feeds           []string
+		MinScore        float64
+		SelectedTopic   string
+		SelectedFeed    string
+		ShowLikedOnly   bool
+		HideRead        bool
+		HideVisited     bool
+		MarkReadVisited bool
 		// pagination
 		CurrentPage int
 		TotalPages  int
@@ -1010,17 +1015,18 @@ func (s *Server) searchHandler(w http.ResponseWriter, r *http.Request) {
 			SearchQuery:  searchQuery,
 			SelectedSort: sortBy,
 		},
-		Articles:      articles,
-		ArticleCount:  len(articles),
-		TotalCount:    totalCount,
-		Topics:        topics,
-		Feeds:         feeds,
-		MinScore:      minScore,
-		SelectedTopic: topic,
-		SelectedFeed:  feedName,
-		ShowLikedOnly: showLikedOnly,
-		HideRead:      hideRead,
-		HideVisited:   hideVisited,
+		Articles:        articles,
+		ArticleCount:    len(articles),
+		TotalCount:      totalCount,
+		Topics:          topics,
+		Feeds:           feeds,
+		MinScore:        minScore,
+		SelectedTopic:   topic,
+		SelectedFeed:    feedName,
+		ShowLikedOnly:   showLikedOnly,
+		HideRead:        hideRead,
+		HideVisited:     hideVisited,
+		MarkReadVisited: s.markReadVisitedEnabled(),
 		// pagination
 		CurrentPage: page,
 		TotalPages:  totalPages,

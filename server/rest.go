@@ -99,8 +99,21 @@ func (s *Server) setVisitedStatus(w http.ResponseWriter, r *http.Request, visite
 		return
 	}
 
+	// Optionally treat a visit as a read; when disabled, visiting alone
+	// leaves the article unread.
+	if visited && s.markReadVisitedEnabled() {
+		if err := s.db.MarkItemRead(r.Context(), id, true); err != nil {
+			if errors.Is(err, repository.ErrItemNotFound) {
+				s.respondWithError(w, http.StatusNotFound, "Article not found", err)
+				return
+			}
+			s.respondWithError(w, http.StatusInternalServerError, "Failed to mark visited article as read", err)
+			return
+		}
+	}
+
 	if r.Header.Get("HX-Request") == "true" {
-		if s.hideVisitedEnabled() {
+		if s.hideVisitedEnabled() || (s.hideReadEnabled() && s.markReadVisitedEnabled()) {
 			w.WriteHeader(http.StatusOK)
 			return
 		}

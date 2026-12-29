@@ -23,6 +23,7 @@ In addition to intelligent feed curation, newscope provides:
 - Optional hide-once-read mode (`server.hide_read`, toggleable in Settings): read articles are hidden from lists, search and RSS, with always-available per-article **Mark Read** and page-level **Mark All Read** buttons
 - Optional hide-voted mode (`server.hide_voted`, toggleable in Settings): liked and disliked articles are hidden from lists, search and RSS (the Liked filter still shows liked articles)
 - Optional hide-visited mode (`server.hide_visited`, toggleable in Settings): articles are hidden after their title link or Show Content is clicked
+- `server.mark_read_visited` (default `true`, toggleable in Settings): automatically mark visited/clicked articles as read; disable to keep visits separate from read state
 
 ## Basic Usage
 
@@ -207,6 +208,7 @@ server:
   hide_read: false                  # Hide read articles and show Mark All Read control
   hide_voted: false                 # Hide liked/disliked articles
   hide_visited: false               # Hide articles after they are clicked
+  mark_read_visited: true           # Mark clicked/visited articles as read automatically
 
 database:
   dsn: "./var/newscope.db"
@@ -258,6 +260,7 @@ All three options default to `false` and are independent:
   - when disabled, clicking **Mark Read** records the read state but keeps the card visible with a read marker.
 - `server.hide_voted` hides articles after they receive a like or dislike. The **★ Liked** filter overrides this option, so you can still review liked articles.
 - `server.hide_visited` hides articles after their title link or **Show Content** is clicked. Clicking records `items.visited_at`; using Mark Read or Mark All Read records read state without marking the article visited.
+- `server.mark_read_visited` (default `true`) controls whether clicking/visiting also marks the article read. When off, visiting records only `visited_at` and leaves `read_at` untouched.
 
 Read and voted items remain in the database (`items.read_at` and `items.user_feedback`); disable the option in **Settings → Preferences → Article Visibility** (or set it back to `false` in `config.yml` and restart) to display them again. Runtime settings toggled in the Settings page are persisted in the database and apply immediately. See [docs/hide-read-and-voted.md](docs/hide-read-and-voted.md) for details, API examples and database notes.
 

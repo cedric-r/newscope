@@ -91,7 +91,7 @@
     </div>
 </div>
 
-<div id="articles-with-pagination" data-hide-read="{{.HideRead}}" data-hide-visited="{{.HideVisited}}">
+<div id="articles-with-pagination" data-hide-read="{{.HideRead}}" data-hide-visited="{{.HideVisited}}" data-mark-read-visited="{{.MarkReadVisited}}">
     <div id="articles-container" class="view-expanded">
         <div id="articles-list">
             {{range .Articles}}
@@ -264,18 +264,19 @@ document.addEventListener('click', function(event) {
     const list = document.getElementById('articles-with-pagination');
     const hideRead = list && list.dataset.hideRead === 'true';
     const hideVisited = list && list.dataset.hideVisited === 'true';
+    const markReadVisited = list && list.dataset.markReadVisited === 'true';
+    const shouldRemove = hideVisited || (hideRead && markReadVisited);
     let placeholder = null;
-    if ((hideRead || hideVisited) && card.parentNode) {
+    if (shouldRemove && card.parentNode) {
         placeholder = document.createComment('article');
         card.parentNode.replaceChild(placeholder, card);
     }
 
-    const baseURL = '/api/v1/articles/' + encodeURIComponent(articleID);
-    Promise.all([
-        fetch(baseURL + '/read', {method: 'POST', keepalive: true}),
-        fetch(baseURL + '/visit', {method: 'POST', keepalive: true})
-    ]).then(function(responses) {
-        if (!responses[0].ok || !responses[1].ok) throw new Error('status update failed');
+    fetch('/api/v1/articles/' + encodeURIComponent(articleID) + '/visit', {
+        method: 'POST',
+        keepalive: true
+    }).then(function(resp) {
+        if (!resp.ok) throw new Error('visit status failed');
     }).catch(function() {
         if (placeholder && placeholder.parentNode) {
             placeholder.parentNode.replaceChild(card, placeholder);

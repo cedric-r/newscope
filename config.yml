@@ -11,6 +11,7 @@ server:
   hide_read: false           # Hide articles from lists, search and RSS after they are marked read
   hide_voted: false          # Hide articles from lists, search and RSS after they are voted on
   hide_visited: false        # Hide articles from lists, search and RSS after they are clicked/visited
+  mark_read_visited: true    # Mark clicked/visited articles as read automatically
 
 database:
   dsn: "./var/newscope.db"

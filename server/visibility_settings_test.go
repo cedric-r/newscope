@@ -34,6 +34,7 @@ func TestServer_VisibilityToggleHandlers(t *testing.T) {
 		{name: "hide read", handler: srv.hideReadToggleHandler, key: domain.SettingHideRead, enabledFn: srv.hideReadEnabled},
 		{name: "hide voted", handler: srv.hideVotedToggleHandler, key: domain.SettingHideVoted, enabledFn: srv.hideVotedEnabled},
 		{name: "hide visited", handler: srv.hideVisitedToggleHandler, key: domain.SettingHideVisited, enabledFn: srv.hideVisitedEnabled},
+		{name: "mark read visited", handler: srv.markReadVisitedToggleHandler, key: domain.SettingMarkReadVisited, enabledFn: srv.markReadVisitedEnabled},
 	}
 	for _, tt := range cases {
 		t.Run(tt.name, func(t *testing.T) {
@@ -76,16 +77,20 @@ func TestServer_LoadVisibilitySettings(t *testing.T) {
 					return "true", nil
 				case domain.SettingHideVisited:
 					return "true", nil
+				case domain.SettingMarkReadVisited:
+					return "false", nil
 				default:
 					return "", nil
 				}
 			},
 		}
 		srv := testServer(t, hardeningConfig(true, false), database, &mocks.SchedulerMock{})
+		srv.setMarkReadVisitedEnabled(true)
 		srv.LoadVisibilitySettings(context.Background())
 		assert.False(t, srv.hideReadEnabled())
 		assert.True(t, srv.hideVotedEnabled())
 		assert.True(t, srv.hideVisitedEnabled())
+		assert.False(t, srv.markReadVisitedEnabled())
 	})
 
 	t.Run("missing persisted values keep config defaults", func(t *testing.T) {
@@ -117,9 +122,11 @@ func TestServer_SettingsPageIncludesVisibilityToggles(t *testing.T) {
 	assert.Contains(t, body, `hx-post="/api/v1/settings/hide-read"`)
 	assert.Contains(t, body, `hx-post="/api/v1/settings/hide-voted"`)
 	assert.Contains(t, body, `hx-post="/api/v1/settings/hide-visited"`)
+	assert.Contains(t, body, `hx-post="/api/v1/settings/mark-read-visited"`)
 	assert.Contains(t, body, "Hide read articles")
 	assert.Contains(t, body, "Hide voted articles")
 	assert.Contains(t, body, "Hide visited articles")
+	assert.Contains(t, body, "Mark visited articles as read")
 	// the read toggle is checked, voted is not
 	readIdx := strings.Index(body, `hx-post="/api/v1/settings/hide-read"`)
 	require.Greater(t, readIdx, 0)
@@ -170,8 +177,36 @@ func TestServer_MarkVisitedHandler(t *testing.T) {
 	assert.Equal(t, int64(42), db.markedID)
 	assert.True(t, db.markedVisited)
 
+	// With mark_read_visited on, visiting also marks the article read
+	readCalls := []int64{}
+	db.MarkItemReadFunc = func(_ context.Context, itemID int64, read bool) error {
+		if read {
+			readCalls = append(readCalls, itemID)
+		}
+		return nil
+	}
+	srv.setMarkReadVisitedEnabled(true)
+	req = httptest.NewRequest(http.MethodPost, "/api/v1/articles/43/visit", http.NoBody)
+	req.SetPathValue("id", "43")
+	w = httptest.NewRecorder()
+	srv.markVisitedHandler(w, req)
+	assert.Equal(t, http.StatusNoContent, w.Code)
+	assert.Equal(t, int64(43), db.markedID)
+	assert.Equal(t, []int64{43}, readCalls)
+
+	// With mark_read_visited off, visiting does not mark the article read
+	srv.setMarkReadVisitedEnabled(false)
+	readCalls = nil
+	req = httptest.NewRequest(http.MethodPost, "/api/v1/articles/44/visit", http.NoBody)
+	req.SetPathValue("id", "44")
+	w = httptest.NewRecorder()
+	srv.markVisitedHandler(w, req)
+	assert.Equal(t, http.StatusNoContent, w.Code)
+	assert.Empty(t, readCalls)
+
 	// HTMX with hide_visited enabled removes the card with an empty response
 	srv.setHideVisitedEnabled(true)
+	srv.setMarkReadVisitedEnabled(true)
 	req = httptest.NewRequest(http.MethodPost, "/api/v1/articles/43/visit", http.NoBody)
 	req.SetPathValue("id", "43")
 	req.Header.Set("HX-Request", "true")
@@ -214,4 +249,5 @@ func TestServer_VisitedTemplatesAndSettings(t *testing.T) {
 	srv.articlesHandler(w, req)
 	require.Equal(t, http.StatusOK, w.Code)
 	assert.Contains(t, w.Body.String(), `data-hide-visited="true"`)
+	assert.Contains(t, w.Body.String(), `data-mark-read-visited="`)
 }

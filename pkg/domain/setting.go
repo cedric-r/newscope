@@ -20,4 +20,5 @@ const (
 	SettingHideRead                    = "hide_read"
 	SettingHideVoted                   = "hide_voted"
 	SettingHideVisited                 = "hide_visited"
+	SettingMarkReadVisited             = "mark_read_visited"
 )

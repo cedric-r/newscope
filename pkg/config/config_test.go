@@ -77,6 +77,7 @@ llm:
 		// check server defaults
 		assert.Equal(t, "127.0.0.1:8080", cfg.Server.Listen)
 		assert.Equal(t, 30*time.Second, cfg.Server.Timeout)
+		assert.True(t, cfg.Server.MarkReadVisited)
 
 		// check LLM classification defaults
 		assert.Equal(t, 10, cfg.LLM.Classification.PreferenceSummaryThreshold)
@@ -127,13 +128,14 @@ llm:
 func TestConfig_GetServerConfig(t *testing.T) {
 	cfg := &Config{
 		Server: struct {
-			Listen      string        `yaml:"listen" json:"listen" jsonschema:"default=127.0.0.1:8080,description=HTTP server listen address"`
-			Timeout     time.Duration `yaml:"timeout" json:"timeout" jsonschema:"default=30s,description=HTTP server timeout"`
-			PageSize    int           `yaml:"page_size" json:"page_size" jsonschema:"default=50,minimum=1,description=Articles per page for pagination"`
-			BaseURL     string        `yaml:"base_url" json:"base_url" jsonschema:"default=http://localhost:8080,description=Base URL for RSS feeds and external links"`
-			HideRead    bool          `yaml:"hide_read" json:"hide_read" jsonschema:"default=false,description=Hide articles from lists and feeds after they have been read"`
-			HideVoted   bool          `yaml:"hide_voted" json:"hide_voted" jsonschema:"default=false,description=Hide articles from lists and feeds after they are voted on"`
-			HideVisited bool          `yaml:"hide_visited" json:"hide_visited" jsonschema:"default=false,description=Hide articles from lists and feeds after they have been visited"`
+			Listen          string        `yaml:"listen" json:"listen" jsonschema:"default=127.0.0.1:8080,description=HTTP server listen address"`
+			Timeout         time.Duration `yaml:"timeout" json:"timeout" jsonschema:"default=30s,description=HTTP server timeout"`
+			PageSize        int           `yaml:"page_size" json:"page_size" jsonschema:"default=50,minimum=1,description=Articles per page for pagination"`
+			BaseURL         string        `yaml:"base_url" json:"base_url" jsonschema:"default=http://localhost:8080,description=Base URL for RSS feeds and external links"`
+			HideRead        bool          `yaml:"hide_read" json:"hide_read" jsonschema:"default=false,description=Hide articles from lists and feeds after they have been read"`
+			HideVoted       bool          `yaml:"hide_voted" json:"hide_voted" jsonschema:"default=false,description=Hide articles from lists and feeds after they are voted on"`
+			HideVisited     bool          `yaml:"hide_visited" json:"hide_visited" jsonschema:"default=false,description=Hide articles from lists and feeds after they have been visited"`
+			MarkReadVisited bool          `yaml:"mark_read_visited" json:"mark_read_visited" jsonschema:"default=true,description=Automatically mark articles as read when they are visited/clicked"`
 		}{
 			Listen:   ":9090",
 			Timeout:  45 * time.Second,
@@ -150,13 +152,14 @@ func TestConfig_GetServerConfig(t *testing.T) {
 func TestConfig_GetFullConfig(t *testing.T) {
 	cfg := &Config{
 		Server: struct {
-			Listen      string        `yaml:"listen" json:"listen" jsonschema:"default=127.0.0.1:8080,description=HTTP server listen address"`
-			Timeout     time.Duration `yaml:"timeout" json:"timeout" jsonschema:"default=30s,description=HTTP server timeout"`
-			PageSize    int           `yaml:"page_size" json:"page_size" jsonschema:"default=50,minimum=1,description=Articles per page for pagination"`
-			BaseURL     string        `yaml:"base_url" json:"base_url" jsonschema:"default=http://localhost:8080,description=Base URL for RSS feeds and external links"`
-			HideRead    bool          `yaml:"hide_read" json:"hide_read" jsonschema:"default=false,description=Hide articles from lists and feeds after they have been read"`
-			HideVoted   bool          `yaml:"hide_voted" json:"hide_voted" jsonschema:"default=false,description=Hide articles from lists and feeds after they are voted on"`
-			HideVisited bool          `yaml:"hide_visited" json:"hide_visited" jsonschema:"default=false,description=Hide articles from lists and feeds after they have been visited"`
+			Listen          string        `yaml:"listen" json:"listen" jsonschema:"default=127.0.0.1:8080,description=HTTP server listen address"`
+			Timeout         time.Duration `yaml:"timeout" json:"timeout" jsonschema:"default=30s,description=HTTP server timeout"`
+			PageSize        int           `yaml:"page_size" json:"page_size" jsonschema:"default=50,minimum=1,description=Articles per page for pagination"`
+			BaseURL         string        `yaml:"base_url" json:"base_url" jsonschema:"default=http://localhost:8080,description=Base URL for RSS feeds and external links"`
+			HideRead        bool          `yaml:"hide_read" json:"hide_read" jsonschema:"default=false,description=Hide articles from lists and feeds after they have been read"`
+			HideVoted       bool          `yaml:"hide_voted" json:"hide_voted" jsonschema:"default=false,description=Hide articles from lists and feeds after they are voted on"`
+			HideVisited     bool          `yaml:"hide_visited" json:"hide_visited" jsonschema:"default=false,description=Hide articles from lists and feeds after they have been visited"`
+			MarkReadVisited bool          `yaml:"mark_read_visited" json:"mark_read_visited" jsonschema:"default=true,description=Automatically mark articles as read when they are visited/clicked"`
 		}{
 			Listen:   ":9090",
 			Timeout:  45 * time.Second,
@@ -218,13 +221,14 @@ func TestConfig_ValidateEdgeCases(t *testing.T) {
 				Temperature: -0.1,
 			},
 			Server: struct {
-				Listen      string        `yaml:"listen" json:"listen" jsonschema:"default=127.0.0.1:8080,description=HTTP server listen address"`
-				Timeout     time.Duration `yaml:"timeout" json:"timeout" jsonschema:"default=30s,description=HTTP server timeout"`
-				PageSize    int           `yaml:"page_size" json:"page_size" jsonschema:"default=50,minimum=1,description=Articles per page for pagination"`
-				BaseURL     string        `yaml:"base_url" json:"base_url" jsonschema:"default=http://localhost:8080,description=Base URL for RSS feeds and external links"`
-				HideRead    bool          `yaml:"hide_read" json:"hide_read" jsonschema:"default=false,description=Hide articles from lists and feeds after they have been read"`
-				HideVoted   bool          `yaml:"hide_voted" json:"hide_voted" jsonschema:"default=false,description=Hide articles from lists and feeds after they are voted on"`
-				HideVisited bool          `yaml:"hide_visited" json:"hide_visited" jsonschema:"default=false,description=Hide articles from lists and feeds after they have been visited"`
+				Listen          string        `yaml:"listen" json:"listen" jsonschema:"default=127.0.0.1:8080,description=HTTP server listen address"`
+				Timeout         time.Duration `yaml:"timeout" json:"timeout" jsonschema:"default=30s,description=HTTP server timeout"`
+				PageSize        int           `yaml:"page_size" json:"page_size" jsonschema:"default=50,minimum=1,description=Articles per page for pagination"`
+				BaseURL         string        `yaml:"base_url" json:"base_url" jsonschema:"default=http://localhost:8080,description=Base URL for RSS feeds and external links"`
+				HideRead        bool          `yaml:"hide_read" json:"hide_read" jsonschema:"default=false,description=Hide articles from lists and feeds after they have been read"`
+				HideVoted       bool          `yaml:"hide_voted" json:"hide_voted" jsonschema:"default=false,description=Hide articles from lists and feeds after they are voted on"`
+				HideVisited     bool          `yaml:"hide_visited" json:"hide_visited" jsonschema:"default=false,description=Hide articles from lists and feeds after they have been visited"`
+				MarkReadVisited bool          `yaml:"mark_read_visited" json:"mark_read_visited" jsonschema:"default=true,description=Automatically mark articles as read when they are visited/clicked"`
 			}{
 				Timeout:  time.Second,
 				PageSize: 1,
@@ -245,13 +249,14 @@ func TestConfig_ValidateEdgeCases(t *testing.T) {
 				Temperature: 2.1,
 			},
 			Server: struct {
-				Listen      string        `yaml:"listen" json:"listen" jsonschema:"default=127.0.0.1:8080,description=HTTP server listen address"`
-				Timeout     time.Duration `yaml:"timeout" json:"timeout" jsonschema:"default=30s,description=HTTP server timeout"`
-				PageSize    int           `yaml:"page_size" json:"page_size" jsonschema:"default=50,minimum=1,description=Articles per page for pagination"`
-				BaseURL     string        `yaml:"base_url" json:"base_url" jsonschema:"default=http://localhost:8080,description=Base URL for RSS feeds and external links"`
-				HideRead    bool          `yaml:"hide_read" json:"hide_read" jsonschema:"default=false,description=Hide articles from lists and feeds after they have been read"`
-				HideVoted   bool          `yaml:"hide_voted" json:"hide_voted" jsonschema:"default=false,description=Hide articles from lists and feeds after they are voted on"`
-				HideVisited bool          `yaml:"hide_visited" json:"hide_visited" jsonschema:"default=false,description=Hide articles from lists and feeds after they have been visited"`
+				Listen          string        `yaml:"listen" json:"listen" jsonschema:"default=127.0.0.1:8080,description=HTTP server listen address"`
+				Timeout         time.Duration `yaml:"timeout" json:"timeout" jsonschema:"default=30s,description=HTTP server timeout"`
+				PageSize        int           `yaml:"page_size" json:"page_size" jsonschema:"default=50,minimum=1,description=Articles per page for pagination"`
+				BaseURL         string        `yaml:"base_url" json:"base_url" jsonschema:"default=http://localhost:8080,description=Base URL for RSS feeds and external links"`
+				HideRead        bool          `yaml:"hide_read" json:"hide_read" jsonschema:"default=false,description=Hide articles from lists and feeds after they have been read"`
+				HideVoted       bool          `yaml:"hide_voted" json:"hide_voted" jsonschema:"default=false,description=Hide articles from lists and feeds after they are voted on"`
+				HideVisited     bool          `yaml:"hide_visited" json:"hide_visited" jsonschema:"default=false,description=Hide articles from lists and feeds after they have been visited"`
+				MarkReadVisited bool          `yaml:"mark_read_visited" json:"mark_read_visited" jsonschema:"default=true,description=Automatically mark articles as read when they are visited/clicked"`
 			}{
 				Timeout:  time.Second,
 				PageSize: 1,
@@ -272,13 +277,14 @@ func TestConfig_ValidateEdgeCases(t *testing.T) {
 				Temperature: 0.0, // boundary value
 			},
 			Server: struct {
-				Listen      string        `yaml:"listen" json:"listen" jsonschema:"default=127.0.0.1:8080,description=HTTP server listen address"`
-				Timeout     time.Duration `yaml:"timeout" json:"timeout" jsonschema:"default=30s,description=HTTP server timeout"`
-				PageSize    int           `yaml:"page_size" json:"page_size" jsonschema:"default=50,minimum=1,description=Articles per page for pagination"`
-				BaseURL     string        `yaml:"base_url" json:"base_url" jsonschema:"default=http://localhost:8080,description=Base URL for RSS feeds and external links"`
-				HideRead    bool          `yaml:"hide_read" json:"hide_read" jsonschema:"default=false,description=Hide articles from lists and feeds after they have been read"`
-				HideVoted   bool          `yaml:"hide_voted" json:"hide_voted" jsonschema:"default=false,description=Hide articles from lists and feeds after they are voted on"`
-				HideVisited bool          `yaml:"hide_visited" json:"hide_visited" jsonschema:"default=false,description=Hide articles from lists and feeds after they have been visited"`
+				Listen          string        `yaml:"listen" json:"listen" jsonschema:"default=127.0.0.1:8080,description=HTTP server listen address"`
+				Timeout         time.Duration `yaml:"timeout" json:"timeout" jsonschema:"default=30s,description=HTTP server timeout"`
+				PageSize        int           `yaml:"page_size" json:"page_size" jsonschema:"default=50,minimum=1,description=Articles per page for pagination"`
+				BaseURL         string        `yaml:"base_url" json:"base_url" jsonschema:"default=http://localhost:8080,description=Base URL for RSS feeds and external links"`
+				HideRead        bool          `yaml:"hide_read" json:"hide_read" jsonschema:"default=false,description=Hide articles from lists and feeds after they have been read"`
+				HideVoted       bool          `yaml:"hide_voted" json:"hide_voted" jsonschema:"default=false,description=Hide articles from lists and feeds after they are voted on"`
+				HideVisited     bool          `yaml:"hide_visited" json:"hide_visited" jsonschema:"default=false,description=Hide articles from lists and feeds after they have been visited"`
+				MarkReadVisited bool          `yaml:"mark_read_visited" json:"mark_read_visited" jsonschema:"default=true,description=Automatically mark articles as read when they are visited/clicked"`
 			}{
 				Timeout:  time.Second,
 				PageSize: 1,
@@ -305,13 +311,14 @@ func TestConfig_ValidateEdgeCases(t *testing.T) {
 				Timeout: 999 * time.Millisecond, // less than 1 second
 			},
 			Server: struct {
-				Listen      string        `yaml:"listen" json:"listen" jsonschema:"default=127.0.0.1:8080,description=HTTP server listen address"`
-				Timeout     time.Duration `yaml:"timeout" json:"timeout" jsonschema:"default=30s,description=HTTP server timeout"`
-				PageSize    int           `yaml:"page_size" json:"page_size" jsonschema:"default=50,minimum=1,description=Articles per page for pagination"`
-				BaseURL     string        `yaml:"base_url" json:"base_url" jsonschema:"default=http://localhost:8080,description=Base URL for RSS feeds and external links"`
-				HideRead    bool          `yaml:"hide_read" json:"hide_read" jsonschema:"default=false,description=Hide articles from lists and feeds after they have been read"`
-				HideVoted   bool          `yaml:"hide_voted" json:"hide_voted" jsonschema:"default=false,description=Hide articles from lists and feeds after they are voted on"`
-				HideVisited bool          `yaml:"hide_visited" json:"hide_visited" jsonschema:"default=false,description=Hide articles from lists and feeds after they have been visited"`
+				Listen          string        `yaml:"listen" json:"listen" jsonschema:"default=127.0.0.1:8080,description=HTTP server listen address"`
+				Timeout         time.Duration `yaml:"timeout" json:"timeout" jsonschema:"default=30s,description=HTTP server timeout"`
+				PageSize        int           `yaml:"page_size" json:"page_size" jsonschema:"default=50,minimum=1,description=Articles per page for pagination"`
+				BaseURL         string        `yaml:"base_url" json:"base_url" jsonschema:"default=http://localhost:8080,description=Base URL for RSS feeds and external links"`
+				HideRead        bool          `yaml:"hide_read" json:"hide_read" jsonschema:"default=false,description=Hide articles from lists and feeds after they have been read"`
+				HideVoted       bool          `yaml:"hide_voted" json:"hide_voted" jsonschema:"default=false,description=Hide articles from lists and feeds after they are voted on"`
+				HideVisited     bool          `yaml:"hide_visited" json:"hide_visited" jsonschema:"default=false,description=Hide articles from lists and feeds after they have been visited"`
+				MarkReadVisited bool          `yaml:"mark_read_visited" json:"mark_read_visited" jsonschema:"default=true,description=Automatically mark articles as read when they are visited/clicked"`
 			}{
 				Timeout:  time.Second,
 				PageSize: 1,
@@ -336,13 +343,14 @@ func TestConfig_ValidateEdgeCases(t *testing.T) {
 				MinTextLength: -1,
 			},
 			Server: struct {
-				Listen      string        `yaml:"listen" json:"listen" jsonschema:"default=127.0.0.1:8080,description=HTTP server listen address"`
-				Timeout     time.Duration `yaml:"timeout" json:"timeout" jsonschema:"default=30s,description=HTTP server timeout"`
-				PageSize    int           `yaml:"page_size" json:"page_size" jsonschema:"default=50,minimum=1,description=Articles per page for pagination"`
-				BaseURL     string        `yaml:"base_url" json:"base_url" jsonschema:"default=http://localhost:8080,description=Base URL for RSS feeds and external links"`
-				HideRead    bool          `yaml:"hide_read" json:"hide_read" jsonschema:"default=false,description=Hide articles from lists and feeds after they have been read"`
-				HideVoted   bool          `yaml:"hide_voted" json:"hide_voted" jsonschema:"default=false,description=Hide articles from lists and feeds after they are voted on"`
-				HideVisited bool          `yaml:"hide_visited" json:"hide_visited" jsonschema:"default=false,description=Hide articles from lists and feeds after they have been visited"`
+				Listen          string        `yaml:"listen" json:"listen" jsonschema:"default=127.0.0.1:8080,description=HTTP server listen address"`
+				Timeout         time.Duration `yaml:"timeout" json:"timeout" jsonschema:"default=30s,description=HTTP server timeout"`
+				PageSize        int           `yaml:"page_size" json:"page_size" jsonschema:"default=50,minimum=1,description=Articles per page for pagination"`
+				BaseURL         string        `yaml:"base_url" json:"base_url" jsonschema:"default=http://localhost:8080,description=Base URL for RSS feeds and external links"`
+				HideRead        bool          `yaml:"hide_read" json:"hide_read" jsonschema:"default=false,description=Hide articles from lists and feeds after they have been read"`
+				HideVoted       bool          `yaml:"hide_voted" json:"hide_voted" jsonschema:"default=false,description=Hide articles from lists and feeds after they are voted on"`
+				HideVisited     bool          `yaml:"hide_visited" json:"hide_visited" jsonschema:"default=false,description=Hide articles from lists and feeds after they have been visited"`
+				MarkReadVisited bool          `yaml:"mark_read_visited" json:"mark_read_visited" jsonschema:"default=true,description=Automatically mark articles as read when they are visited/clicked"`
 			}{
 				Timeout:  time.Second,
 				PageSize: 1,
@@ -367,13 +375,14 @@ func TestConfig_ValidateEdgeCases(t *testing.T) {
 				MinTextLength: -1,                     // would be invalid if enabled
 			},
 			Server: struct {
-				Listen      string        `yaml:"listen" json:"listen" jsonschema:"default=127.0.0.1:8080,description=HTTP server listen address"`
-				Timeout     time.Duration `yaml:"timeout" json:"timeout" jsonschema:"default=30s,description=HTTP server timeout"`
-				PageSize    int           `yaml:"page_size" json:"page_size" jsonschema:"default=50,minimum=1,description=Articles per page for pagination"`
-				BaseURL     string        `yaml:"base_url" json:"base_url" jsonschema:"default=http://localhost:8080,description=Base URL for RSS feeds and external links"`
-				HideRead    bool          `yaml:"hide_read" json:"hide_read" jsonschema:"default=false,description=Hide articles from lists and feeds after they have been read"`
-				HideVoted   bool          `yaml:"hide_voted" json:"hide_voted" jsonschema:"default=false,description=Hide articles from lists and feeds after they are voted on"`
-				HideVisited bool          `yaml:"hide_visited" json:"hide_visited" jsonschema:"default=false,description=Hide articles from lists and feeds after they have been visited"`
+				Listen          string        `yaml:"listen" json:"listen" jsonschema:"default=127.0.0.1:8080,description=HTTP server listen address"`
+				Timeout         time.Duration `yaml:"timeout" json:"timeout" jsonschema:"default=30s,description=HTTP server timeout"`
+				PageSize        int           `yaml:"page_size" json:"page_size" jsonschema:"default=50,minimum=1,description=Articles per page for pagination"`
+				BaseURL         string        `yaml:"base_url" json:"base_url" jsonschema:"default=http://localhost:8080,description=Base URL for RSS feeds and external links"`
+				HideRead        bool          `yaml:"hide_read" json:"hide_read" jsonschema:"default=false,description=Hide articles from lists and feeds after they have been read"`
+				HideVoted       bool          `yaml:"hide_voted" json:"hide_voted" jsonschema:"default=false,description=Hide articles from lists and feeds after they are voted on"`
+				HideVisited     bool          `yaml:"hide_visited" json:"hide_visited" jsonschema:"default=false,description=Hide articles from lists and feeds after they have been visited"`
+				MarkReadVisited bool          `yaml:"mark_read_visited" json:"mark_read_visited" jsonschema:"default=true,description=Automatically mark articles as read when they are visited/clicked"`
 			}{
 				Timeout:  time.Second,
 				PageSize: 1,
@@ -392,13 +401,14 @@ func TestConfig_ValidateEdgeCases(t *testing.T) {
 				Model:    "gpt-4",
 			},
 			Server: struct {
-				Listen      string        `yaml:"listen" json:"listen" jsonschema:"default=127.0.0.1:8080,description=HTTP server listen address"`
-				Timeout     time.Duration `yaml:"timeout" json:"timeout" jsonschema:"default=30s,description=HTTP server timeout"`
-				PageSize    int           `yaml:"page_size" json:"page_size" jsonschema:"default=50,minimum=1,description=Articles per page for pagination"`
-				BaseURL     string        `yaml:"base_url" json:"base_url" jsonschema:"default=http://localhost:8080,description=Base URL for RSS feeds and external links"`
-				HideRead    bool          `yaml:"hide_read" json:"hide_read" jsonschema:"default=false,description=Hide articles from lists and feeds after they have been read"`
-				HideVoted   bool          `yaml:"hide_voted" json:"hide_voted" jsonschema:"default=false,description=Hide articles from lists and feeds after they are voted on"`
-				HideVisited bool          `yaml:"hide_visited" json:"hide_visited" jsonschema:"default=false,description=Hide articles from lists and feeds after they have been visited"`
+				Listen          string        `yaml:"listen" json:"listen" jsonschema:"default=127.0.0.1:8080,description=HTTP server listen address"`
+				Timeout         time.Duration `yaml:"timeout" json:"timeout" jsonschema:"default=30s,description=HTTP server timeout"`
+				PageSize        int           `yaml:"page_size" json:"page_size" jsonschema:"default=50,minimum=1,description=Articles per page for pagination"`
+				BaseURL         string        `yaml:"base_url" json:"base_url" jsonschema:"default=http://localhost:8080,description=Base URL for RSS feeds and external links"`
+				HideRead        bool          `yaml:"hide_read" json:"hide_read" jsonschema:"default=false,description=Hide articles from lists and feeds after they have been read"`
+				HideVoted       bool          `yaml:"hide_voted" json:"hide_voted" jsonschema:"default=false,description=Hide articles from lists and feeds after they are voted on"`
+				HideVisited     bool          `yaml:"hide_visited" json:"hide_visited" jsonschema:"default=false,description=Hide articles from lists and feeds after they have been visited"`
+				MarkReadVisited bool          `yaml:"mark_read_visited" json:"mark_read_visited" jsonschema:"default=true,description=Automatically mark articles as read when they are visited/clicked"`
 			}{
 				Timeout:  999 * time.Millisecond, // less than 1 second
 				PageSize: 1,
@@ -418,13 +428,14 @@ func TestConfig_ValidateEdgeCases(t *testing.T) {
 				Model:    "gpt-4",
 			},
 			Server: struct {
-				Listen      string        `yaml:"listen" json:"listen" jsonschema:"default=127.0.0.1:8080,description=HTTP server listen address"`
-				Timeout     time.Duration `yaml:"timeout" json:"timeout" jsonschema:"default=30s,description=HTTP server timeout"`
-				PageSize    int           `yaml:"page_size" json:"page_size" jsonschema:"default=50,minimum=1,description=Articles per page for pagination"`
-				BaseURL     string        `yaml:"base_url" json:"base_url" jsonschema:"default=http://localhost:8080,description=Base URL for RSS feeds and external links"`
-				HideRead    bool          `yaml:"hide_read" json:"hide_read" jsonschema:"default=false,description=Hide articles from lists and feeds after they have been read"`
-				HideVoted   bool          `yaml:"hide_voted" json:"hide_voted" jsonschema:"default=false,description=Hide articles from lists and feeds after they are voted on"`
-				HideVisited bool          `yaml:"hide_visited" json:"hide_visited" jsonschema:"default=false,description=Hide articles from lists and feeds after they have been visited"`
+				Listen          string        `yaml:"listen" json:"listen" jsonschema:"default=127.0.0.1:8080,description=HTTP server listen address"`
+				Timeout         time.Duration `yaml:"timeout" json:"timeout" jsonschema:"default=30s,description=HTTP server timeout"`
+				PageSize        int           `yaml:"page_size" json:"page_size" jsonschema:"default=50,minimum=1,description=Articles per page for pagination"`
+				BaseURL         string        `yaml:"base_url" json:"base_url" jsonschema:"default=http://localhost:8080,description=Base URL for RSS feeds and external links"`
+				HideRead        bool          `yaml:"hide_read" json:"hide_read" jsonschema:"default=false,description=Hide articles from lists and feeds after they have been read"`
+				HideVoted       bool          `yaml:"hide_voted" json:"hide_voted" jsonschema:"default=false,description=Hide articles from lists and feeds after they are voted on"`
+				HideVisited     bool          `yaml:"hide_visited" json:"hide_visited" jsonschema:"default=false,description=Hide articles from lists and feeds after they have been visited"`
+				MarkReadVisited bool          `yaml:"mark_read_visited" json:"mark_read_visited" jsonschema:"default=true,description=Automatically mark articles as read when they are visited/clicked"`
 			}{
 				Timeout:  time.Second,
 				PageSize: 0, // less than 1
@@ -444,13 +455,14 @@ func TestConfig_ValidateEdgeCases(t *testing.T) {
 				Model:    "gpt-4",
 			},
 			Server: struct {
-				Listen      string        `yaml:"listen" json:"listen" jsonschema:"default=127.0.0.1:8080,description=HTTP server listen address"`
-				Timeout     time.Duration `yaml:"timeout" json:"timeout" jsonschema:"default=30s,description=HTTP server timeout"`
-				PageSize    int           `yaml:"page_size" json:"page_size" jsonschema:"default=50,minimum=1,description=Articles per page for pagination"`
-				BaseURL     string        `yaml:"base_url" json:"base_url" jsonschema:"default=http://localhost:8080,description=Base URL for RSS feeds and external links"`
-				HideRead    bool          `yaml:"hide_read" json:"hide_read" jsonschema:"default=false,description=Hide articles from lists and feeds after they have been read"`
-				HideVoted   bool          `yaml:"hide_voted" json:"hide_voted" jsonschema:"default=false,description=Hide articles from lists and feeds after they are voted on"`
-				HideVisited bool          `yaml:"hide_visited" json:"hide_visited" jsonschema:"default=false,description=Hide articles from lists and feeds after they have been visited"`
+				Listen          string        `yaml:"listen" json:"listen" jsonschema:"default=127.0.0.1:8080,description=HTTP server listen address"`
+				Timeout         time.Duration `yaml:"timeout" json:"timeout" jsonschema:"default=30s,description=HTTP server timeout"`
+				PageSize        int           `yaml:"page_size" json:"page_size" jsonschema:"default=50,minimum=1,description=Articles per page for pagination"`
+				BaseURL         string        `yaml:"base_url" json:"base_url" jsonschema:"default=http://localhost:8080,description=Base URL for RSS feeds and external links"`
+				HideRead        bool          `yaml:"hide_read" json:"hide_read" jsonschema:"default=false,description=Hide articles from lists and feeds after they have been read"`
+				HideVoted       bool          `yaml:"hide_voted" json:"hide_voted" jsonschema:"default=false,description=Hide articles from lists and feeds after they are voted on"`
+				HideVisited     bool          `yaml:"hide_visited" json:"hide_visited" jsonschema:"default=false,description=Hide articles from lists and feeds after they have been visited"`
+				MarkReadVisited bool          `yaml:"mark_read_visited" json:"mark_read_visited" jsonschema:"default=true,description=Automatically mark articles as read when they are visited/clicked"`
 			}{
 				Timeout:  time.Second, // minimum valid value
 				PageSize: 1,           // minimum valid value
