@@ -174,7 +174,7 @@ Items to process → Channel → Workers → Extract & Classify → Database
 - `htmx_handlers.go` - HTMX web UI handlers
 - `adapters.go` - Database adapter for type conversion
 
-**Outbound request safety:** feed and article fetches use `pkg/safehttp` (http/https only, private/loopback/link-local addresses blocked at dial and on redirects) and bounded response bodies. The server also sets security headers, applies a token-bucket rate limit, and serves HTMX locally from `/static/js/`.
+**Outbound request safety:** feed and article fetches use `pkg/safehttp` (http/https only, private/loopback/link-local addresses blocked at dial and on redirects) and bounded response bodies. The server also sets security headers, applies a token-bucket rate limit (LRU-capped buckets, keyed by client IP; rightmost `X-Forwarded-For` is trusted only from loopback reverse proxies such as Apache, and a Docker-bridge proxy falls back to one shared bucket unless extended), and serves HTMX plus page helpers locally from `/static/js/`.
 
 **Adding new features:**
 1. API endpoint: Add handler in `rest.go`, register in `routes()`

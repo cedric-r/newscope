@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
@@ -357,10 +358,13 @@ func TestRateLimitMiddleware_TrustedProxyUsesXFF(t *testing.T) {
 }
 
 func TestServer_TemplatesAvoidHXOnAndAppJSIsServed(t *testing.T) {
-	for _, file := range []string{"templates/feeds.html", "templates/feed-card.html"} {
+	files, err := filepath.Glob("templates/*.html")
+	require.NoError(t, err)
+	require.NotEmpty(t, files)
+	for _, file := range files {
 		data, err := os.ReadFile(file)
 		require.NoError(t, err)
-		assert.NotContains(t, string(data), "hx-on")
+		assert.NotContains(t, string(data), "hx-on", file)
 	}
 	srv := testServer(t, hardeningConfig(false, false), &mocks.DatabaseMock{}, &mocks.SchedulerMock{})
 	w := httptest.NewRecorder()
@@ -395,6 +399,7 @@ func TestServer_RSSBuilderHandler(t *testing.T) {
 	rssHelp, err := os.ReadFile("templates/rss-help.html")
 	require.NoError(t, err)
 	assert.Contains(t, string(rssHelp), `hx-swap="textContent"`)
+	assert.Contains(t, string(rssHelp), `<code id="generated-rss-url">/rss</code>`)
 	assert.NotContains(t, string(rssHelp), `hx-target="#generated-rss-url"
                             hx-swap="innerHTML"`)
 }
@@ -463,4 +468,52 @@ func TestServer_NotFoundErrorMapping(t *testing.T) {
 		srv.articleContentHandler(w, req)
 		assert.Equal(t, http.StatusInternalServerError, w.Code)
 	})
+}
+
+func TestRateLimitMiddleware_LRUCapAndKeyNormalization(t *testing.T) {
+	call := func(handler http.Handler, remote, xff string) int {
+		req := httptest.NewRequest(http.MethodGet, "/", http.NoBody)
+		req.RemoteAddr = remote
+		if xff != "" {
+			req.Header.Set("X-Forwarded-For", xff)
+		}
+		w := httptest.NewRecorder()
+		handler.ServeHTTP(w, req)
+		return w.Code
+	}
+	makeHandler := func(max int) http.Handler {
+		return rateLimitMiddlewareWithMax(0, 1, max)(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.WriteHeader(http.StatusOK)
+		}))
+	}
+
+	t.Run("oldest bucket is evicted at cap", func(t *testing.T) {
+		handler := makeHandler(2)
+		assert.Equal(t, http.StatusOK, call(handler, "127.0.0.1:5000", "203.0.113.1"))
+		assert.Equal(t, http.StatusTooManyRequests, call(handler, "127.0.0.1:5000", "203.0.113.1"))
+		assert.Equal(t, http.StatusOK, call(handler, "127.0.0.1:5000", "203.0.113.2"))
+		assert.Equal(t, http.StatusOK, call(handler, "127.0.0.1:5000", "203.0.113.3"), "this evicts 203.0.113.1")
+		assert.Equal(t, http.StatusOK, call(handler, "127.0.0.1:5000", "203.0.113.1"), "evicted key starts with a fresh bucket")
+	})
+
+	t.Run("IPv6 forms normalize to one bucket", func(t *testing.T) {
+		handler := makeHandler(10)
+		assert.Equal(t, http.StatusOK, call(handler, "127.0.0.1:5000", "2001:db8::1"))
+		assert.Equal(t, http.StatusTooManyRequests, call(handler, "127.0.0.1:5000", "2001:0db8:0:0:0:0:0:1"))
+	})
+
+	t.Run("invalid XFF falls back to peer address", func(t *testing.T) {
+		handler := makeHandler(10)
+		assert.Equal(t, http.StatusOK, call(handler, "127.0.0.1:5000", "not-an-ip"))
+		assert.Equal(t, http.StatusTooManyRequests, call(handler, "127.0.0.1:5000", "also-not-an-ip"))
+	})
+}
+
+func TestServer_RSSHandlerRejectsInvalidTopic(t *testing.T) {
+	srv := testServer(t, hardeningConfig(false, false), &mocks.DatabaseMock{}, &mocks.SchedulerMock{})
+	w := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, "/rss/%3Cimg%3E", http.NoBody)
+	req.SetPathValue("topic", "<img>")
+	srv.rssHandler(w, req)
+	assert.Equal(t, http.StatusBadRequest, w.Code)
 }

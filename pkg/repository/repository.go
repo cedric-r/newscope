@@ -160,6 +160,10 @@ func (e *criticalError) Error() string {
 	return e.err.Error()
 }
 
+func (e *criticalError) Unwrap() error {
+	return e.err
+}
+
 // isLockError checks if an error is a SQLite lock/busy error
 func isLockError(err error) bool {
 	if err == nil {

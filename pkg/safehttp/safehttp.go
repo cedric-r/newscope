@@ -115,8 +115,7 @@ var (
 		netip.MustParsePrefix("2001:10::/28"),   // ORCHID
 		netip.MustParsePrefix("2001:20::/28"),   // ORCHIDv2
 		netip.MustParsePrefix("2001:db8::/32"),  // documentation
-		netip.MustParsePrefix("100::/64"),       // discard-only
-		netip.MustParsePrefix("fec0::/10"),      // site-local
+		netip.MustParsePrefix("3fff::/20"),      // documentation (RFC 9637)
 	}
 )
 
@@ -152,7 +151,16 @@ func IsPublicIP(ip net.IP) bool {
 		if v4[0] == 192 && v4[1] == 0 && (v4[2] == 0 || v4[2] == 2) { // 192.0.0.0/24 and 192.0.2.0/24
 			return false
 		}
+		if v4[0] == 192 && v4[1] == 31 && v4[2] == 196 { // 192.31.196.0/24 AS112-v4
+			return false
+		}
+		if v4[0] == 192 && v4[1] == 52 && v4[2] == 193 { // 192.52.193.0/24 AMT
+			return false
+		}
 		if v4[0] == 192 && v4[1] == 88 && v4[2] == 99 { // 192.88.99.0/24 6to4 relay anycast
+			return false
+		}
+		if v4[0] == 192 && v4[1] == 175 && v4[2] == 48 { // 192.175.48.0/24 AS112-v4
 			return false
 		}
 		if v4[0] == 198 && (v4[1]&0xfe) == 18 { // 198.18.0.0/15 benchmarking

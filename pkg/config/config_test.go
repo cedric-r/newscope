@@ -478,3 +478,30 @@ llm:
 		assert.Equal(t, "127.0.0.1:8080", cfg.Server.Listen)
 	})
 }
+
+func TestLoad_RealConfigListenEnv(t *testing.T) {
+	// guard the shipped config.yml against reintroducing shell-only default syntax
+	raw, err := os.ReadFile("../../config.yml")
+	require.NoError(t, err)
+	assert.NotContains(t, string(raw), ":-")
+
+	t.Setenv("OPENAI_API_KEY", "test-key")
+	oldValue, wasSet := os.LookupEnv("NEWSCOPE_LISTEN")
+	t.Cleanup(func() {
+		if wasSet {
+			_ = os.Setenv("NEWSCOPE_LISTEN", oldValue)
+		} else {
+			_ = os.Unsetenv("NEWSCOPE_LISTEN")
+		}
+	})
+
+	require.NoError(t, os.Unsetenv("NEWSCOPE_LISTEN"))
+	cfg, err := Load("../../config.yml")
+	require.NoError(t, err)
+	assert.Equal(t, "127.0.0.1:8080", cfg.Server.Listen)
+
+	require.NoError(t, os.Setenv("NEWSCOPE_LISTEN", ":8080"))
+	cfg, err = Load("../../config.yml")
+	require.NoError(t, err)
+	assert.Equal(t, ":8080", cfg.Server.Listen)
+}

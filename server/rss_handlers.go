@@ -18,6 +18,10 @@ func (s *Server) rssHandler(w http.ResponseWriter, r *http.Request) {
 	if topic == "" {
 		topic = r.URL.Query().Get("topic")
 	}
+	if err := validateTopicParam(topic); err != nil {
+		http.Error(w, "Invalid topic", http.StatusBadRequest)
+		return
+	}
 
 	// get min score from query params, default to 5.0
 	minScore, err := parseScore(r.URL.Query().Get("min_score"), defaultMinScore)

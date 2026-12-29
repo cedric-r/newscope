@@ -418,7 +418,7 @@ func (s *Server) deleteFeedHandler(w http.ResponseWriter, r *http.Request) {
 // rssBuilderHandler handles HTMX requests for RSS URL building
 func (s *Server) rssBuilderHandler(w http.ResponseWriter, r *http.Request) {
 	topic := r.URL.Query().Get("topic")
-	if topic != "" && !isValidTopicName(topic) {
+	if err := validateTopicParam(topic); err != nil {
 		http.Error(w, "Invalid topic", http.StatusBadRequest)
 		return
 	}

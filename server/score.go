@@ -19,3 +19,15 @@ func parseScore(raw string, def float64) (float64, error) {
 	}
 	return score, nil
 }
+
+// validateTopicParam keeps topic filters safe across the RSS handler and builder.
+// It allows legacy topics with punctuation but rejects control/HTML characters and overlong input.
+func validateTopicParam(topic string) error {
+	if len(topic) > 100 {
+		return fmt.Errorf("topic must be at most 100 characters")
+	}
+	if strings.ContainsAny(topic, "\r\n\x00<>\"'") {
+		return fmt.Errorf("topic contains invalid characters")
+	}
+	return nil
+}

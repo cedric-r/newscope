@@ -1,6 +1,7 @@
 package server
 
 import (
+	"container/list"
 	"context"
 	"embed"
 	"encoding/json"
@@ -12,6 +13,7 @@ import (
 	"log"
 	"net"
 	"net/http"
+	"net/netip"
 	"regexp"
 	"strings"
 	"sync"
@@ -31,6 +33,7 @@ const (
 	// server configuration
 	defaultThrottleLimit = 100
 	defaultSizeLimit     = 1024 * 1024 // 1MB
+	maxRateLimitBuckets  = 10000
 
 	// RSS feed defaults
 	defaultMinScore = 5.0
@@ -320,9 +323,20 @@ func securityHeaders(next http.Handler) http.Handler {
 	})
 }
 
+// normalizeClientAddr returns a canonical string for an IP address, or "" if invalid.
+func normalizeClientAddr(raw string) string {
+	addr, err := netip.ParseAddr(strings.TrimSpace(raw))
+	if err != nil {
+		return ""
+	}
+	return addr.Unmap().String()
+}
+
 // rateLimitKey returns the client key used for rate limiting. X-Forwarded-For is
 // honored only when the request comes from a loopback reverse proxy (Apache in
-// the documented deployment); direct clients cannot spoof the key.
+// our deployment with default ProxyAddHeaders); direct clients cannot spoof it.
+// The rightmost XFF entry is used because Apache appends the peer address after
+// any client-supplied value, and it must be a valid IP address.
 func rateLimitKey(r *http.Request) string {
 	host, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil {
@@ -332,23 +346,38 @@ func rateLimitKey(r *http.Request) string {
 		if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
 			parts := strings.Split(xff, ",")
 			for i := len(parts) - 1; i >= 0; i-- {
-				if candidate := strings.TrimSpace(parts[i]); candidate != "" {
-					return candidate
+				candidate := strings.TrimSpace(parts[i])
+				if candidate == "" {
+					continue
 				}
+				if normalized := normalizeClientAddr(candidate); normalized != "" {
+					return normalized
+				}
+				break
 			}
 		}
+	}
+	if normalized := normalizeClientAddr(host); normalized != "" {
+		return normalized
 	}
 	return host
 }
 
 // rateLimitMiddleware is a small in-memory token bucket keyed by client address.
 func rateLimitMiddleware(ratePerSecond float64, burst int) func(http.Handler) http.Handler {
+	return rateLimitMiddlewareWithMax(ratePerSecond, burst, maxRateLimitBuckets)
+}
+
+func rateLimitMiddlewareWithMax(ratePerSecond float64, burst, maxBuckets int) func(http.Handler) http.Handler {
 	type bucket struct {
 		tokens float64
 		last   time.Time
+		elem   *list.Element
 	}
 	var mu sync.Mutex
 	buckets := make(map[string]*bucket)
+	order := list.New()
+
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			client := rateLimitKey(r)
@@ -356,21 +385,26 @@ func rateLimitMiddleware(ratePerSecond float64, burst int) func(http.Handler) ht
 			mu.Lock()
 			b, ok := buckets[client]
 			if !ok {
+				for len(buckets) >= maxBuckets {
+					oldest := order.Back()
+					if oldest == nil {
+						break
+					}
+					oldestKey, _ := oldest.Value.(string)
+					order.Remove(oldest)
+					delete(buckets, oldestKey)
+				}
 				b = &bucket{tokens: float64(burst), last: now}
+				b.elem = order.PushFront(client)
 				buckets[client] = b
+			} else {
+				order.MoveToFront(b.elem)
 			}
 			b.tokens = min(float64(burst), b.tokens+now.Sub(b.last).Seconds()*ratePerSecond)
 			b.last = now
 			allowed := b.tokens >= 1
 			if allowed {
 				b.tokens--
-			}
-			if len(buckets) > 10000 {
-				for key, existing := range buckets {
-					if now.Sub(existing.last) > 5*time.Minute {
-						delete(buckets, key)
-					}
-				}
 			}
 			mu.Unlock()
 			if !allowed {

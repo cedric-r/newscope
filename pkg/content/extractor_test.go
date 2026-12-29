@@ -3,6 +3,7 @@ package content
 import (
 	"context"
 	"embed"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -699,4 +700,27 @@ func TestHTTPExtractor_Extract_BlockedAddressIsTerminal(t *testing.T) {
 	require.Error(t, err)
 	assert.ErrorIs(t, err, safehttp.ErrBlockedAddress)
 	assert.Less(t, time.Since(start), time.Second, "blocked address must not trigger backoff retries")
+}
+
+type roundTripFunc func(*http.Request) (*http.Response, error)
+
+func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+func TestHTTPExtractor_Extract_DNSErrorIsTerminal(t *testing.T) {
+	calls := 0
+	extractor := NewHTTPExtractor(5*time.Second, "TestBot/1.0")
+	extractor.client = &http.Client{
+		Timeout: 5 * time.Second,
+		Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+			calls++
+			return nil, &net.DNSError{Err: "no such host", Name: r.URL.Hostname(), IsNotFound: true}
+		}),
+	}
+	extractor.SetRetryConfig(5, 500*time.Millisecond, 500*time.Millisecond, 0)
+	start := time.Now()
+	_, err := extractor.Extract(context.Background(), "http://example.invalid/article")
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "resolve host")
+	assert.Equal(t, 1, calls, "non-temporary DNS error must not be retried")
+	assert.Less(t, time.Since(start), time.Second)
 }
