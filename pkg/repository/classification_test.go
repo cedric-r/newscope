@@ -1617,3 +1617,63 @@ func TestClassificationRepository_MarkAllRead(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, int64(1), count)
 }
+
+func TestClassificationRepository_GetTopicsFilteredWithFilter(t *testing.T) {
+	repos, cleanup := setupTestDB(t)
+	defer cleanup()
+	ctx := context.Background()
+	feed := createTestFeed(t, repos, "Topic Visibility Feed")
+	items := []domain.Item{
+		{FeedID: feed.ID, GUID: "tv-1", Title: "Read Topic", Link: "https://example.com/tv-1", Published: time.Now()},
+		{FeedID: feed.ID, GUID: "tv-2", Title: "Liked Topic", Link: "https://example.com/tv-2", Published: time.Now()},
+		{FeedID: feed.ID, GUID: "tv-3", Title: "Visible Topic", Link: "https://example.com/tv-3", Published: time.Now()},
+	}
+	for i := range items {
+		require.NoError(t, repos.Item.CreateItem(ctx, &items[i]))
+		topics := []string{"readonly"}
+		if i == 1 {
+			topics = []string{"likedonly"}
+		}
+		if i == 2 {
+			topics = []string{"visible"}
+		}
+		require.NoError(t, repos.Item.UpdateItemClassification(ctx, items[i].ID, &domain.Classification{GUID: items[i].GUID, Score: 8, Topics: topics, Summary: "s"}))
+	}
+	require.NoError(t, repos.Classification.MarkItemRead(ctx, items[0].ID, true))
+	require.NoError(t, repos.Classification.UpdateItemFeedback(ctx, items[1].ID, &domain.Feedback{Type: domain.FeedbackLike}))
+
+	all, err := repos.Classification.GetTopicsFiltered(ctx, 0)
+	require.NoError(t, err)
+	assert.Contains(t, all, "readonly")
+	assert.Contains(t, all, "likedonly")
+	assert.Contains(t, all, "visible")
+
+	filtered, err := repos.Classification.GetTopicsFilteredWithFilter(ctx, 0, true, true)
+	require.NoError(t, err)
+	assert.Equal(t, []string{"visible"}, filtered)
+}
+
+func TestClassificationRepository_MarkAllReadFeedFilter(t *testing.T) {
+	repos, cleanup := setupTestDB(t)
+	defer cleanup()
+	ctx := context.Background()
+	feedA := createTestFeed(t, repos, "Feed A")
+	feedB := createTestFeed(t, repos, "Feed B")
+	items := []domain.Item{
+		{FeedID: feedA.ID, GUID: "fa-1", Title: "A1", Link: "https://example.com/a1", Published: time.Now()},
+		{FeedID: feedB.ID, GUID: "fb-1", Title: "B1", Link: "https://example.com/b1", Published: time.Now()},
+	}
+	for i := range items {
+		require.NoError(t, repos.Item.CreateItem(ctx, &items[i]))
+		require.NoError(t, repos.Item.UpdateItemClassification(ctx, items[i].ID, &domain.Classification{GUID: items[i].GUID, Score: 8, Topics: []string{"tech"}, Summary: "s"}))
+	}
+	count, err := repos.Classification.MarkAllRead(ctx, &domain.ItemFilter{FeedName: "Feed A"})
+	require.NoError(t, err)
+	assert.Equal(t, int64(1), count)
+	gotA, err := repos.Item.GetItem(ctx, items[0].ID)
+	require.NoError(t, err)
+	assert.True(t, gotA.IsRead())
+	gotB, err := repos.Item.GetItem(ctx, items[1].ID)
+	require.NoError(t, err)
+	assert.False(t, gotB.IsRead())
+}

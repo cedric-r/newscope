@@ -176,7 +176,7 @@ func (fp *FeedProcessor) extractContent(ctx context.Context, item *domain.Item) 
 		}
 		lgr.Printf("[WARN] failed to extract content for item %d from %s: %v", item.ID, item.Link, err)
 		extraction := &domain.ExtractedContent{
-			Error:       err.Error(),
+			Error:       "Failed to extract content",
 			ExtractedAt: time.Now(),
 		}
 		updateErr := fp.retryFunc(ctx, func() error {

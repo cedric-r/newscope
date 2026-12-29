@@ -4,12 +4,21 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/umputun/newscope/pkg/safehttp"
 )
+
+func newTestParser(timeout time.Duration, userAgent string) *Parser {
+	p := NewParser(timeout, userAgent)
+	p.SetAllowPrivateNetworks(true)
+	return p
+}
 
 func TestParser_Parse(t *testing.T) {
 	rssContent := `<?xml version="1.0" encoding="UTF-8"?>
@@ -42,7 +51,7 @@ func TestParser_Parse(t *testing.T) {
 	}))
 	defer server.Close()
 
-	parser := NewParser(5*time.Second, "TestAgent/1.0")
+	parser := newTestParser(5*time.Second, "TestAgent/1.0")
 	feed, err := parser.Parse(context.Background(), server.URL)
 	require.NoError(t, err)
 
@@ -93,7 +102,7 @@ func TestParser_Parse_AtomFeed(t *testing.T) {
 	}))
 	defer server.Close()
 
-	parser := NewParser(5*time.Second, "TestAgent/1.0")
+	parser := newTestParser(5*time.Second, "TestAgent/1.0")
 	feed, err := parser.Parse(context.Background(), server.URL)
 	require.NoError(t, err)
 
@@ -115,7 +124,7 @@ func TestParser_Parse_Errors(t *testing.T) {
 		}))
 		defer server.Close()
 
-		parser := NewParser(5*time.Second, "TestAgent/1.0")
+		parser := newTestParser(5*time.Second, "TestAgent/1.0")
 		_, err := parser.Parse(context.Background(), server.URL)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "unexpected status code: 500")
@@ -127,7 +136,7 @@ func TestParser_Parse_Errors(t *testing.T) {
 		}))
 		defer server.Close()
 
-		parser := NewParser(5*time.Second, "TestAgent/1.0")
+		parser := newTestParser(5*time.Second, "TestAgent/1.0")
 		_, err := parser.Parse(context.Background(), server.URL)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "parse feed")
@@ -140,13 +149,13 @@ func TestParser_Parse_Errors(t *testing.T) {
 		}))
 		defer server.Close()
 
-		parser := NewParser(100*time.Millisecond, "TestAgent/1.0")
+		parser := newTestParser(100*time.Millisecond, "TestAgent/1.0")
 		_, err := parser.Parse(context.Background(), server.URL)
 		require.Error(t, err)
 	})
 
 	t.Run("Invalid URL", func(t *testing.T) {
-		parser := NewParser(5*time.Second, "TestAgent/1.0")
+		parser := newTestParser(5*time.Second, "TestAgent/1.0")
 		_, err := parser.Parse(context.Background(), "not-a-url")
 		require.Error(t, err)
 	})
@@ -169,7 +178,7 @@ func TestParser_Parse_NoGUID(t *testing.T) {
 	}))
 	defer server.Close()
 
-	parser := NewParser(5*time.Second, "TestAgent/1.0")
+	parser := newTestParser(5*time.Second, "TestAgent/1.0")
 	feed, err := parser.Parse(context.Background(), server.URL)
 	require.NoError(t, err)
 
@@ -199,7 +208,7 @@ func TestParser_UserAgent(t *testing.T) {
 	defer server.Close()
 
 	expectedUA := "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
-	parser := NewParser(5*time.Second, expectedUA)
+	parser := newTestParser(5*time.Second, expectedUA)
 	_, err := parser.Parse(context.Background(), server.URL)
 	require.NoError(t, err)
 
@@ -210,4 +219,31 @@ func TestParser_UserAgent(t *testing.T) {
 	assert.Contains(t, capturedHeaders.Get("Accept"), "application/rss+xml")
 	assert.NotEmpty(t, capturedHeaders.Get("Accept-Language"))
 	assert.Equal(t, "keep-alive", capturedHeaders.Get("Connection"))
+}
+
+func TestParser_Parse_BlocksPrivateURL(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/rss+xml")
+		_, _ = w.Write([]byte(`<rss version="2.0"><channel><title>Local</title></channel></rss>`))
+	}))
+	defer server.Close()
+
+	parser := NewParser(5*time.Second, "TestAgent/1.0")
+	_, err := parser.Parse(context.Background(), server.URL)
+	require.Error(t, err)
+	assert.ErrorIs(t, err, safehttp.ErrBlockedAddress)
+}
+
+func TestParser_Parse_RejectsOversizedFeed(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/rss+xml")
+		_, _ = w.Write([]byte(`<rss version="2.0"><channel><title>Big</title><item><title>` + strings.Repeat("x", 200) + `</title></item></channel></rss>`))
+	}))
+	defer server.Close()
+
+	parser := newTestParser(5*time.Second, "TestAgent/1.0")
+	parser.SetMaxBodyBytes(100)
+	_, err := parser.Parse(context.Background(), server.URL)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "exceeds")
 }

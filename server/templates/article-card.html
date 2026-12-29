@@ -6,7 +6,7 @@
             <a href="#" class="feed-name clickable-feed"
                data-feed="{{.FeedName}}"
                hx-get="/articles"
-               hx-vals='{"feed":"{{.FeedName}}"}'
+               hx-vals='{{jsonObject "feed" .FeedName}}'
                hx-trigger="click"
                hx-target="#articles-with-pagination"
                hx-swap="innerHTML show:body:top"
@@ -25,7 +25,7 @@
                 <a href="#" class="feed-name clickable-feed"
                    data-feed="{{.FeedName}}"
                    hx-get="/articles"
-                   hx-vals='{"feed":"{{.FeedName}}"}'
+                   hx-vals='{{jsonObject "feed" .FeedName}}'
                    hx-trigger="click"
                    hx-target="#articles-with-pagination"
                    hx-swap="innerHTML show:body:top"
@@ -90,7 +90,7 @@
             <a href="#" class="topic-tag clickable-topic" 
                data-topic="{{.}}"
                hx-get="/articles"
-               hx-vals='{"topic":"{{.}}"}'
+               hx-vals='{{jsonObject "topic" .}}'
                hx-trigger="click"
                hx-target="#articles-with-pagination"
                hx-swap="innerHTML show:body:top"

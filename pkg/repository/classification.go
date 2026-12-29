@@ -15,6 +15,9 @@ import (
 	"github.com/umputun/newscope/pkg/domain"
 )
 
+// ErrItemNotFound is returned when an item does not exist.
+var ErrItemNotFound = errors.New("item not found")
+
 // ClassificationRepository handles classification-related database operations
 type ClassificationRepository struct {
 	db *sqlx.DB
@@ -186,7 +189,7 @@ func (r *ClassificationRepository) GetClassifiedItem(ctx context.Context, itemID
 	var sqlItem itemWithFeedSQL
 	if err := r.db.GetContext(ctx, &sqlItem, query, itemID); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
-			return nil, fmt.Errorf("item not found")
+			return nil, fmt.Errorf("%w: item %d", ErrItemNotFound, itemID)
 		}
 		return nil, fmt.Errorf("get classified item: %w", err)
 	}
@@ -200,16 +203,29 @@ func (r *ClassificationRepository) GetTopics(ctx context.Context) ([]string, err
 
 // GetTopicsFiltered returns unique topics from items with score >= minScore
 func (r *ClassificationRepository) GetTopicsFiltered(ctx context.Context, minScore float64) ([]string, error) {
-	// optimized query that can use the JSON index
+	return r.GetTopicsFilteredWithFilter(ctx, minScore, false, false)
+}
+
+// GetTopicsFilteredWithFilter returns unique topics from visible items with score >= minScore.
+func (r *ClassificationRepository) GetTopicsFilteredWithFilter(ctx context.Context, minScore float64, hideRead, hideVoted bool) ([]string, error) {
 	query := `
 		WITH filtered_items AS (
 			SELECT topics
 			FROM items
 			WHERE classified_at IS NOT NULL
 			AND relevance_score >= ?
-			AND topics != '[]'
+			AND topics != '[]'`
+
+	if hideRead {
+		query += ` AND read_at IS NULL`
+	}
+	if hideVoted {
+		query += ` AND (user_feedback IS NULL OR user_feedback NOT IN ('like', 'dislike'))`
+	}
+
+	query += `
 		)
-		SELECT DISTINCT value 
+		SELECT DISTINCT value
 		FROM filtered_items, json_each(filtered_items.topics)
 		ORDER BY value
 	`
@@ -324,7 +340,7 @@ func (r *ClassificationRepository) MarkItemRead(ctx context.Context, itemID int6
 		return fmt.Errorf("mark item read rows affected: %w", err)
 	}
 	if affected == 0 {
-		return fmt.Errorf("item %d not found", itemID)
+		return fmt.Errorf("%w: item %d", ErrItemNotFound, itemID)
 	}
 	return nil
 }

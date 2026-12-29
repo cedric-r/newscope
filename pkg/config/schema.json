@@ -89,7 +89,7 @@
             "listen": {
               "type": "string",
               "description": "HTTP server listen address",
-              "default": ":8080"
+              "default": "127.0.0.1:8080"
             },
             "timeout": {
               "type": "integer",

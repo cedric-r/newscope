@@ -400,3 +400,29 @@ func TestFeedRepository_GetActiveFeedNames(t *testing.T) {
 		assert.Empty(t, feedNames)
 	})
 }
+
+func TestFeedRepository_GetActiveFeedNamesWithFilter(t *testing.T) {
+	repos, cleanup := setupTestDB(t)
+	defer cleanup()
+	ctx := context.Background()
+	feed := createTestFeed(t, repos, "Visibility Feed")
+	items := []domain.Item{
+		{FeedID: feed.ID, GUID: "vf-1", Title: "Read", Link: "https://example.com/vf-1", Published: time.Now()},
+		{FeedID: feed.ID, GUID: "vf-2", Title: "Liked", Link: "https://example.com/vf-2", Published: time.Now()},
+	}
+	for i := range items {
+		require.NoError(t, repos.Item.CreateItem(ctx, &items[i]))
+		require.NoError(t, repos.Item.UpdateItemClassification(ctx, items[i].ID, &domain.Classification{GUID: items[i].GUID, Score: 8, Topics: []string{"tech"}, Summary: "s"}))
+	}
+	require.NoError(t, repos.Classification.MarkItemRead(ctx, items[0].ID, true))
+	require.NoError(t, repos.Classification.UpdateItemFeedback(ctx, items[1].ID, &domain.Feedback{Type: domain.FeedbackLike}))
+
+	visible, err := repos.Feed.GetActiveFeedNamesWithFilter(ctx, 0, true, true)
+	require.NoError(t, err)
+	assert.Empty(t, visible)
+
+	require.NoError(t, repos.Classification.MarkItemRead(ctx, items[0].ID, false))
+	visible, err = repos.Feed.GetActiveFeedNamesWithFilter(ctx, 0, true, true)
+	require.NoError(t, err)
+	assert.Equal(t, []string{"Visibility Feed"}, visible)
+}

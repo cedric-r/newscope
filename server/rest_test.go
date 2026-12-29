@@ -472,13 +472,13 @@ func TestRenderError(t *testing.T) {
 			name:         "generic error",
 			err:          errors.New("something went wrong"),
 			expectedCode: http.StatusInternalServerError,
-			expectedMsg:  "something went wrong",
+			expectedMsg:  "internal server error",
 		},
 		{
 			name:         "nil error",
 			err:          nil,
 			expectedCode: http.StatusInternalServerError,
-			expectedMsg:  "unknown error",
+			expectedMsg:  "internal server error",
 		},
 	}
 
@@ -532,7 +532,7 @@ func TestServer_FeedbackHandler_DatabaseErrors(t *testing.T) {
 		srv.feedbackHandler(w, req)
 
 		assert.Equal(t, http.StatusInternalServerError, w.Code)
-		assert.Contains(t, w.Body.String(), "feedback update failed")
+		assert.Contains(t, w.Body.String(), "internal server error")
 	})
 
 	t.Run("get item error after feedback", func(t *testing.T) {
@@ -635,7 +635,7 @@ func TestServer_ExtractHandler_Errors(t *testing.T) {
 		srv.extractHandler(w, req)
 
 		assert.Equal(t, http.StatusInternalServerError, w.Code)
-		assert.Contains(t, w.Body.String(), "extraction service unavailable")
+		assert.Contains(t, w.Body.String(), "internal server error")
 	})
 
 	t.Run("get item error after extraction", func(t *testing.T) {
@@ -687,7 +687,7 @@ func TestServer_CreateFeedHandler_DatabaseError(t *testing.T) {
 	srv.createFeedHandler(w, req)
 
 	assert.Equal(t, http.StatusInternalServerError, w.Code)
-	assert.Contains(t, w.Body.String(), "database write failed")
+	assert.Contains(t, w.Body.String(), "internal server error")
 }
 
 func TestServer_CreateFeedHandler_InvalidForm(t *testing.T) {
@@ -773,7 +773,7 @@ func TestServer_UpdateFeedHandler_Errors(t *testing.T) {
 		srv.updateFeedHandler(w, req)
 
 		assert.Equal(t, http.StatusInternalServerError, w.Code)
-		assert.Contains(t, w.Body.String(), "database error")
+		assert.Contains(t, w.Body.String(), "internal server error")
 	})
 
 	t.Run("feed not found", func(t *testing.T) {
@@ -827,7 +827,7 @@ func TestServer_UpdateFeedStatus_Errors(t *testing.T) {
 		srv.enableFeedHandler(w, req)
 
 		assert.Equal(t, http.StatusInternalServerError, w.Code)
-		assert.Contains(t, w.Body.String(), "update failed")
+		assert.Contains(t, w.Body.String(), "internal server error")
 	})
 
 	t.Run("get feeds error", func(t *testing.T) {
@@ -920,7 +920,7 @@ func TestServer_FetchFeedHandler_Errors(t *testing.T) {
 		srv.fetchFeedHandler(w, req)
 
 		assert.Equal(t, http.StatusInternalServerError, w.Code)
-		assert.Contains(t, w.Body.String(), "scheduler error")
+		assert.Contains(t, w.Body.String(), "internal server error")
 	})
 }
 
@@ -948,7 +948,7 @@ func TestServer_DeleteFeedHandler_Error(t *testing.T) {
 	srv.deleteFeedHandler(w, req)
 
 	assert.Equal(t, http.StatusInternalServerError, w.Code)
-	assert.Contains(t, w.Body.String(), "delete failed")
+	assert.Contains(t, w.Body.String(), "internal server error")
 }
 
 func TestServer_GetPreferencesHandler(t *testing.T) {
@@ -1072,7 +1072,7 @@ func TestServer_GetPreferencesHandler(t *testing.T) {
 		srv.getPreferencesHandler(w, req)
 
 		assert.Equal(t, http.StatusInternalServerError, w.Code)
-		assert.Contains(t, w.Body.String(), "database error")
+		assert.Contains(t, w.Body.String(), "internal server error")
 	})
 }
 
@@ -1218,7 +1218,7 @@ func TestServer_UpdatePreferencesHandler(t *testing.T) {
 		srv.updatePreferencesHandler(w, req)
 
 		assert.Equal(t, http.StatusInternalServerError, w.Code)
-		assert.Contains(t, w.Body.String(), "database error")
+		assert.Contains(t, w.Body.String(), "internal server error")
 	})
 
 	t.Run("database error on enabled update", func(t *testing.T) {
@@ -1243,7 +1243,7 @@ func TestServer_UpdatePreferencesHandler(t *testing.T) {
 		srv.updatePreferencesHandler(w, req)
 
 		assert.Equal(t, http.StatusInternalServerError, w.Code)
-		assert.Contains(t, w.Body.String(), "database error")
+		assert.Contains(t, w.Body.String(), "internal server error")
 	})
 }
 
@@ -1301,7 +1301,7 @@ func TestServer_DeletePreferencesHandler(t *testing.T) {
 		srv.deletePreferencesHandler(w, req)
 
 		assert.Equal(t, http.StatusInternalServerError, w.Code)
-		assert.Contains(t, w.Body.String(), "database error")
+		assert.Contains(t, w.Body.String(), "internal server error")
 	})
 
 	t.Run("database error on feedback count reset", func(t *testing.T) {
@@ -1323,6 +1323,6 @@ func TestServer_DeletePreferencesHandler(t *testing.T) {
 		srv.deletePreferencesHandler(w, req)
 
 		assert.Equal(t, http.StatusInternalServerError, w.Code)
-		assert.Contains(t, w.Body.String(), "database error")
+		assert.Contains(t, w.Body.String(), "internal server error")
 	})
 }

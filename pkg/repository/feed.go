@@ -206,6 +206,11 @@ func (r *FeedRepository) DeleteFeed(ctx context.Context, id int64) error {
 
 // GetActiveFeedNames returns distinct feed names for feeds that have classified articles
 func (r *FeedRepository) GetActiveFeedNames(ctx context.Context, minScore float64) ([]string, error) {
+	return r.GetActiveFeedNamesWithFilter(ctx, minScore, false, false)
+}
+
+// GetActiveFeedNamesWithFilter returns distinct feed names for visible classified articles.
+func (r *FeedRepository) GetActiveFeedNamesWithFilter(ctx context.Context, minScore float64, hideRead, hideVoted bool) ([]string, error) {
 	query := `
 		SELECT DISTINCT 
 			CASE 
@@ -215,7 +220,16 @@ func (r *FeedRepository) GetActiveFeedNames(ctx context.Context, minScore float6
 		FROM items i
 		JOIN feeds f ON i.feed_id = f.id
 		WHERE i.relevance_score >= ?
-		AND i.classified_at IS NOT NULL
+		AND i.classified_at IS NOT NULL`
+
+	if hideRead {
+		query += ` AND i.read_at IS NULL`
+	}
+	if hideVoted {
+		query += ` AND (i.user_feedback IS NULL OR i.user_feedback NOT IN ('like', 'dislike'))`
+	}
+
+	query += `
 		ORDER BY feed_name
 	`
 

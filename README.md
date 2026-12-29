@@ -180,10 +180,11 @@ go build -o newscope ./cmd/newscope
 
 ```bash
 docker run -d \
-  -p 8080:8080 \
+  -p 127.0.0.1:8080:8080 \
   -v ./config.yml:/srv/config.yml:ro \
   -v ./var:/srv/var \
   -e OPENAI_API_KEY=$OPENAI_API_KEY \
+  -e NEWSCOPE_LISTEN=:8080 \
   umputun/newscope:latest
 ```
 
@@ -200,7 +201,7 @@ Create `config.yml`:
 
 ```yaml
 server:
-  listen: ":8080"
+  listen: "127.0.0.1:8080"           # use :8080 inside a container (docker-compose sets NEWSCOPE_LISTEN)
   base_url: "http://localhost:8080"  # Change for production
   hide_read: false                  # Hide read articles and show Mark Read controls
   hide_voted: false                 # Hide liked/disliked articles

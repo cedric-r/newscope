@@ -3,14 +3,18 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
+	"math"
 	"net/http"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/umputun/newscope/pkg/domain"
+	"github.com/umputun/newscope/pkg/repository"
+	"github.com/umputun/newscope/pkg/safehttp"
 )
 
 // markReadHandler marks an article as read.
@@ -32,6 +36,10 @@ func (s *Server) setReadStatus(w http.ResponseWriter, r *http.Request, read bool
 	}
 
 	if err := s.db.MarkItemRead(r.Context(), id, read); err != nil {
+		if errors.Is(err, repository.ErrItemNotFound) {
+			s.respondWithError(w, http.StatusNotFound, "Article not found", err)
+			return
+		}
 		s.respondWithError(w, http.StatusInternalServerError, "Failed to update read status", err)
 		return
 	}
@@ -54,9 +62,12 @@ func (s *Server) markAllReadHandler(w http.ResponseWriter, r *http.Request) {
 
 	minScore := 0.0
 	if scoreStr := r.FormValue("score"); scoreStr != "" {
-		if score, err := strconv.ParseFloat(scoreStr, 64); err == nil {
-			minScore = score
+		score, err := strconv.ParseFloat(scoreStr, 64)
+		if err != nil || math.IsNaN(score) || math.IsInf(score, 0) || score < 0 || score > 10 {
+			s.respondWithError(w, http.StatusBadRequest, "Invalid score filter", err)
+			return
 		}
+		minScore = score
 	}
 
 	cfg := s.config.GetFullConfig()
@@ -193,6 +204,10 @@ func (s *Server) createFeedHandler(w http.ResponseWriter, r *http.Request) {
 	url := r.FormValue("url")
 	if url == "" {
 		renderError(w, r, fmt.Errorf("feed URL is required"), http.StatusBadRequest)
+		return
+	}
+	if err := (safehttp.Policy{}).ValidateURL(url); err != nil {
+		renderError(w, r, fmt.Errorf("feed URL is not allowed"), http.StatusBadRequest)
 		return
 	}
 
@@ -545,11 +560,18 @@ func renderJSON(w http.ResponseWriter, _ *http.Request, code int, data any) {
 	}
 }
 
-// renderError sends error response as JSON
+// renderError sends error response as JSON. Internal error details are logged server-side,
+// while clients receive a generic message for server errors.
 func renderError(w http.ResponseWriter, r *http.Request, err error, code int) {
-	errMsg := "unknown error"
 	if err != nil {
-		errMsg = err.Error()
+		log.Printf("[ERROR] request failed: %v", err)
+	}
+	errMsg := "internal server error"
+	if code < http.StatusInternalServerError {
+		errMsg = "unknown error"
+		if err != nil {
+			errMsg = err.Error()
+		}
 	}
 	renderJSON(w, r, code, map[string]string{"error": errMsg})
 }

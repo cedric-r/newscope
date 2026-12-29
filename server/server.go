@@ -3,15 +3,18 @@ package server
 import (
 	"context"
 	"embed"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"html"
 	"html/template"
 	"io/fs"
 	"log"
+	"net"
 	"net/http"
 	"regexp"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/go-pkgz/lgr"
@@ -42,7 +45,7 @@ const (
 //go:embed templates/*.html
 var templateFS embed.FS
 
-//go:embed static/css/* static/img/*
+//go:embed static/css/* static/img/* static/js/*
 var staticFS embed.FS
 
 // Server represents HTTP server instance
@@ -140,9 +143,8 @@ func New(cfg ConfigProvider, database Database, scheduler Scheduler, version str
 	htmlPolicy.AllowAttrs("class").OnElements("div", "span", "p", "code", "pre")
 	htmlPolicy.AllowElements("figure", "figcaption", "blockquote", "cite")
 
-	// preserve whitespace in pre and code blocks for proper formatting
-	htmlPolicy.AllowAttrs("style").OnElements("pre", "code")
-	htmlPolicy.RequireParseableURLs(false) // allow data: URLs for syntax highlighting
+	// preserve whitespace in pre and code blocks via CSS; do not allow inline styles
+	// or disable bluemonday's URL scheme allowlist.
 
 	// template functions
 	funcMap := template.FuncMap{
@@ -166,6 +168,13 @@ func New(cfg ConfigProvider, database Database, scheduler Scheduler, version str
 		},
 		"printf":       fmt.Sprintf,
 		"unescapeHTML": html.UnescapeString,
+		"jsonObject": func(key, value string) string {
+			b, err := json.Marshal(map[string]string{key: value})
+			if err != nil {
+				return "{}"
+			}
+			return string(b)
+		},
 		"safeHTML": func(s string) template.HTML {
 			// fix common content extraction issues before sanitization
 
@@ -283,6 +292,7 @@ func (s *Server) Run(ctx context.Context) error {
 
 // setupMiddleware configures standard middleware for the server
 func (s *Server) setupMiddleware() {
+	s.router.Use(securityHeaders)
 	s.router.Use(rest.AppInfo("newscope", "umputun", s.version))
 	s.router.Use(rest.Ping)
 
@@ -291,10 +301,63 @@ func (s *Server) setupMiddleware() {
 	}
 
 	s.router.Use(rest.Recoverer(lgr.Default()))
+	s.router.Use(rateLimitMiddleware(20, 100))
 	s.router.Use(rest.Throttle(defaultThrottleLimit))
 	// cross-origin check runs before the size limit, which reads the body into memory
 	s.router.Use(http.NewCrossOriginProtection().Handler)
 	s.router.Use(rest.SizeLimit(defaultSizeLimit))
+}
+
+// securityHeaders adds conservative security headers to every response.
+func securityHeaders(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		h := w.Header()
+		h.Set("X-Content-Type-Options", "nosniff")
+		h.Set("X-Frame-Options", "DENY")
+		h.Set("Referrer-Policy", "strict-origin-when-cross-origin")
+		h.Set("Content-Security-Policy", "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'")
+		next.ServeHTTP(w, r)
+	})
+}
+
+// rateLimitMiddleware is a small in-memory token bucket keyed by remote address.
+func rateLimitMiddleware(ratePerSecond float64, burst int) func(http.Handler) http.Handler {
+	type bucket struct {
+		tokens float64
+		last   time.Time
+	}
+	var mu sync.Mutex
+	buckets := make(map[string]*bucket)
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			host, _, err := net.SplitHostPort(r.RemoteAddr)
+			if err != nil {
+				host = r.RemoteAddr
+			}
+			now := time.Now()
+			mu.Lock()
+			b, ok := buckets[host]
+			if !ok {
+				b = &bucket{tokens: float64(burst), last: now}
+				buckets[host] = b
+			}
+			b.tokens = min(float64(burst), b.tokens+now.Sub(b.last).Seconds()*ratePerSecond)
+			b.last = now
+			allowed := b.tokens >= 1
+			if allowed {
+				b.tokens--
+			}
+			if len(buckets) > 10000 {
+				clear(buckets)
+			}
+			mu.Unlock()
+			if !allowed {
+				http.Error(w, "Too Many Requests", http.StatusTooManyRequests)
+				return
+			}
+			next.ServeHTTP(w, r)
+		})
+	}
 }
 
 // respondWithError logs an error and sends an HTTP error response

@@ -105,7 +105,8 @@ Items to process → Channel → Workers → Extract & Classify → Database
 - Feed operations: Look for methods starting with `Feed*` (e.g., `GetFeeds`, `UpdateFeedStatus`)
 - Article operations: Methods with `Item*` (e.g., `GetClassifiedItems`, `UpdateItemFeedback`)
 - Read state: `MarkItemRead` marks one article read/unread; `MarkAllRead` bulk-marks unread articles matching a filter; list/search/RSS queries apply `HideRead` / `HideVoted` filters
-- Search functionality: `SearchItems` uses SQLite FTS5
+- Search functionality: `SearchItems` uses SQLite FTS5; the FTS/`updated_at` triggers skip read-state-only updates
+- Schema migration: `initSchema` runs schema and the `read_at` migration in one immediate transaction
 
 ### Feed System (`pkg/feed`)
 
@@ -172,6 +173,8 @@ Items to process → Channel → Workers → Extract & Classify → Database
 - `rest.go` - REST API handlers
 - `htmx_handlers.go` - HTMX web UI handlers
 - `adapters.go` - Database adapter for type conversion
+
+**Outbound request safety:** feed and article fetches use `pkg/safehttp` (http/https only, private/loopback/link-local addresses blocked at dial and on redirects) and bounded response bodies. The server also sets security headers, applies a token-bucket rate limit, and serves HTMX locally from `/static/js/`.
 
 **Adding new features:**
 1. API endpoint: Add handler in `rest.go`, register in `routes()`
@@ -351,6 +354,7 @@ newscope/
 │   ├── feed/            # RSS feed handling
 │   ├── content/         # Content extraction
 │   ├── llm/             # AI classification
+│   ├── safehttp/        # SSRF-safe outbound HTTP client
 │   └── scheduler/       # Processing orchestration
 ├── server/               # HTTP server and web UI
 │   ├── templates/       # HTML templates

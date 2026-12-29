@@ -209,6 +209,16 @@ func (r *RepositoryAdapter) GetTopicsFiltered(ctx context.Context, minScore floa
 	return r.classificationRepo.GetTopicsFiltered(ctx, minScore)
 }
 
+// GetTopicsFilteredWithFilter returns topics from visible items with score >= minScore.
+func (r *RepositoryAdapter) GetTopicsFilteredWithFilter(ctx context.Context, minScore float64, hideRead, hideVoted bool) ([]string, error) {
+	if repo, ok := r.classificationRepo.(interface {
+		GetTopicsFilteredWithFilter(ctx context.Context, minScore float64, hideRead, hideVoted bool) ([]string, error)
+	}); ok {
+		return repo.GetTopicsFilteredWithFilter(ctx, minScore, hideRead, hideVoted)
+	}
+	return r.classificationRepo.GetTopicsFiltered(ctx, minScore)
+}
+
 // GetTopTopicsByScore returns topics ordered by average relevance score
 func (r *RepositoryAdapter) GetTopTopicsByScore(ctx context.Context, minScore float64, limit int) ([]domain.TopicWithScore, error) {
 	repoTopics, err := r.classificationRepo.GetTopTopicsByScore(ctx, minScore, limit)
@@ -265,6 +275,16 @@ func (r *RepositoryAdapter) DeleteFeed(ctx context.Context, feedID int64) error 
 
 // GetActiveFeedNames returns names of feeds that have classified articles
 func (r *RepositoryAdapter) GetActiveFeedNames(ctx context.Context, minScore float64) ([]string, error) {
+	return r.feedRepo.GetActiveFeedNames(ctx, minScore)
+}
+
+// GetActiveFeedNamesWithFilter returns feed names for visible classified articles.
+func (r *RepositoryAdapter) GetActiveFeedNamesWithFilter(ctx context.Context, minScore float64, hideRead, hideVoted bool) ([]string, error) {
+	if repo, ok := r.feedRepo.(interface {
+		GetActiveFeedNamesWithFilter(ctx context.Context, minScore float64, hideRead, hideVoted bool) ([]string, error)
+	}); ok {
+		return repo.GetActiveFeedNamesWithFilter(ctx, minScore, hideRead, hideVoted)
+	}
 	return r.feedRepo.GetActiveFeedNames(ctx, minScore)
 }
 

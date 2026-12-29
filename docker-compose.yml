@@ -17,12 +17,13 @@ services:
     environment:
       - TZ=America/Chicago
       - OPENAI_API_KEY=$OPENAI_API_KEY
+      - NEWSCOPE_LISTEN=:8080
 
     volumes:
       - ./config.yml:/srv/config.yml:ro
       - ./var:/srv/var
 
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"
 
-    command: ["--config=/srv/config.yml", "--dbg"]
+    command: ["--config=/srv/config.yml"]

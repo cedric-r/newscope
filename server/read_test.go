@@ -90,7 +90,8 @@ func TestServer_MarkReadButtonVisibility(t *testing.T) {
 	}
 
 	hidden := render(true)
-	assert.Contains(t, hidden, "btn-mark-read")
+	assert.Contains(t, hidden, `class="btn-mark-read"`)
+	assert.Contains(t, hidden, `class="btn-mark-read-small"`)
 	assert.Contains(t, hidden, `hx-post="/api/v1/articles/7/read"`)
 
 	shown := render(false)

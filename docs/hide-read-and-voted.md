@@ -36,7 +36,7 @@ When `server.hide_read: true`, each article card (expanded and condensed views) 
 
 ### Mark All Read
 
-When `server.hide_read: true`, a **Mark All Read** button is shown at the top of the main articles page next to **★ Liked** (not on search results pages). After a confirmation, it sends the current filters (`score`, `topic`, `feed`, `liked`) to `POST /api/v1/articles/read-all` and reloads the list. It marks **all matching unread classified articles across all pages**, not just the articles visible on the current page.
+When `server.hide_read: true`, a **Mark All Read** button is shown at the top of the main articles page next to **★ Liked** (not on search results pages). After a confirmation, it sends the current filters (`score`, `topic`, `feed`, `liked`) to `POST /api/v1/articles/read-all` and refreshes the list while keeping the current filter selections. It marks **all matching unread classified articles across all pages**, not just the articles visible on the current page.
 
 When `server.hide_voted: true`, Mark All Read uses the same visibility rules as the article list: already voted articles are skipped unless the **★ Liked** filter is active.
 
@@ -73,13 +73,13 @@ curl -X POST http://localhost:8080/api/v1/articles/read-all \
 
 For `POST /api/v1/articles/read-all`, all filter fields are optional:
 
-- `score` — minimum relevance score (float, default `0`);
+- `score` — minimum relevance score (float in `[0, 10]`, default `0`); malformed, negative, `NaN` or out-of-range values return `400`;
 - `topic` — exact topic name;
 - `feed` — feed title or derived host name;
 - `liked` — `true`/`on` to only include liked articles.
 
 ## Database
 
-`items` gains a nullable `read_at DATETIME` column and an `idx_items_read_at` index. Existing databases are migrated automatically on startup (`ALTER TABLE items ADD COLUMN read_at DATETIME`). Vote state reuses the existing `items.user_feedback` / `feedback_at` columns.
+`items` gains a nullable `read_at DATETIME` column and an `idx_items_read_at` index. Existing databases are migrated automatically on startup in a single immediate schema transaction (`ALTER TABLE items ADD COLUMN read_at DATETIME`), so concurrent startups can safely run the migration. Vote state reuses the existing `items.user_feedback` / `feedback_at` columns. Read-state-only updates skip the FTS reindex and `updated_at` timestamp triggers.
 
 Disabling an option and restarting exposes the stored items again; nothing is deleted. Normal cleanup rules still apply (low-score articles older than `schedule.cleanup_age` can be removed, while articles with user feedback are preserved).

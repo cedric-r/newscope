@@ -4,14 +4,23 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"io"
 	"net/http"
 	"net/url"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/go-pkgz/repeater/v2"
 	"github.com/markusmobius/go-trafilatura"
 	"golang.org/x/net/html"
+
+	"github.com/umputun/newscope/pkg/safehttp"
+)
+
+const (
+	defaultMaxArticleBodyBytes = 10 << 20
+	maxStoredContentBytes      = 2 << 20
 )
 
 // clientError represents non-retryable client errors
@@ -36,6 +45,8 @@ type HTTPExtractor struct {
 	includeImages     bool
 	includeLinks      bool
 	client            *http.Client
+	allowPrivate      bool
+	maxBodyBytes      int64
 	retryAttempts     int
 	retryInitialDelay time.Duration
 	retryMaxDelay     time.Duration
@@ -61,9 +72,21 @@ func NewHTTPExtractor(timeout time.Duration, userAgent string) *HTTPExtractor {
 		retryInitialDelay: time.Second,
 		retryMaxDelay:     10 * time.Second,
 		retryJitter:       0.1,
-		client: &http.Client{
-			Timeout: timeout,
-		},
+		client:            safehttp.NewClient(timeout, false),
+		maxBodyBytes:      defaultMaxArticleBodyBytes,
+	}
+}
+
+// SetAllowPrivateNetworks allows private/loopback targets (for tests only).
+func (e *HTTPExtractor) SetAllowPrivateNetworks(allow bool) {
+	e.allowPrivate = allow
+	e.client = safehttp.NewClient(e.timeout, allow)
+}
+
+// SetMaxBodyBytes overrides the maximum article response size.
+func (e *HTTPExtractor) SetMaxBodyBytes(n int64) {
+	if n > 0 {
+		e.maxBodyBytes = n
 	}
 }
 
@@ -100,6 +123,9 @@ func (e *HTTPExtractor) Extract(ctx context.Context, urlStr string) (*ExtractRes
 	}
 	if parsedURL.Scheme == "" || parsedURL.Host == "" {
 		return nil, fmt.Errorf("invalid URL: %s", urlStr)
+	}
+	if err := (safehttp.Policy{AllowPrivate: e.allowPrivate}).ValidateURL(urlStr); err != nil {
+		return nil, err
 	}
 
 	var result *ExtractResult
@@ -165,14 +191,28 @@ func (e *HTTPExtractor) Extract(ctx context.Context, urlStr string) (*ExtractRes
 			OriginalURL:     parsedURL,
 		}
 
-		// extract content
-		extracted, err := trafilatura.Extract(resp.Body, opts)
+		body, err := io.ReadAll(io.LimitReader(resp.Body, e.maxBodyBytes+1))
 		if err != nil {
-			return fmt.Errorf("extract content: %w", err)
+			return fmt.Errorf("read response body: %w", err)
+		}
+		if int64(len(body)) > e.maxBodyBytes {
+			termErr.code = resp.StatusCode
+			termErr.message = fmt.Sprintf("response body exceeds %d bytes", e.maxBodyBytes)
+			return termErr
+		}
+
+		// extract content
+		extracted, err := trafilatura.Extract(bytes.NewReader(body), opts)
+		if err != nil {
+			termErr.code = resp.StatusCode
+			termErr.message = fmt.Sprintf("extract content: %v", err)
+			return termErr
 		}
 
 		if extracted == nil || extracted.ContentText == "" {
-			return fmt.Errorf("no content extracted")
+			termErr.code = resp.StatusCode
+			termErr.message = "extract content: no content extracted"
+			return termErr
 		}
 
 		// clean up content
@@ -180,14 +220,16 @@ func (e *HTTPExtractor) Extract(ctx context.Context, urlStr string) (*ExtractRes
 
 		// check minimum text length
 		if len(content) < e.minTextLength {
-			// too short content is not retryable
-			return fmt.Errorf("content too short: %d chars", len(content))
+			termErr.code = resp.StatusCode
+			termErr.message = fmt.Sprintf("content too short: %d chars", len(content))
+			return termErr
 		}
+		content = truncateUTF8(content, maxStoredContentBytes)
 
 		// extract rich content with simplified HTML if available
 		richContent := ""
 		if extracted.ContentNode != nil {
-			richContent = extractRichContent(extracted.ContentNode)
+			richContent = truncateUTF8(extractRichContent(extracted.ContentNode), maxStoredContentBytes)
 		}
 
 		// build result
@@ -211,6 +253,21 @@ func (e *HTTPExtractor) Extract(ctx context.Context, urlStr string) (*ExtractRes
 	}
 
 	return result, nil
+}
+
+// truncateUTF8 limits s to maxBytes without splitting a UTF-8 rune.
+func truncateUTF8(s string, maxBytes int) string {
+	if len(s) <= maxBytes {
+		return s
+	}
+	if maxBytes <= 0 {
+		return ""
+	}
+	cut := maxBytes
+	for cut > 0 && !utf8.RuneStart(s[cut]) {
+		cut--
+	}
+	return s[:cut]
 }
 
 // extractRichContent extracts content from HTML node preserving simplified HTML structure

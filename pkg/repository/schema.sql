@@ -107,7 +107,15 @@ CREATE TRIGGER IF NOT EXISTS items_fts_delete AFTER DELETE ON items BEGIN
     DELETE FROM items_fts WHERE rowid = old.id;
 END;
 
-CREATE TRIGGER IF NOT EXISTS items_fts_update AFTER UPDATE ON items BEGIN
+-- Recreated on every startup so existing databases receive the trigger conditions.
+DROP TRIGGER IF EXISTS items_fts_update;
+CREATE TRIGGER items_fts_update AFTER UPDATE ON items
+WHEN new.title IS NOT old.title
+  OR new.description IS NOT old.description
+  OR new.content IS NOT old.content
+  OR new.extracted_content IS NOT old.extracted_content
+  OR new.summary IS NOT old.summary
+BEGIN
     INSERT OR REPLACE INTO items_fts(rowid, title, description, content, extracted_content, summary)
     VALUES (new.id, 
             COALESCE(new.title, ''), 
@@ -117,8 +125,29 @@ CREATE TRIGGER IF NOT EXISTS items_fts_update AFTER UPDATE ON items BEGIN
             COALESCE(new.summary, ''));
 END;
 
--- Update timestamp trigger
-CREATE TRIGGER IF NOT EXISTS items_updated_at AFTER UPDATE ON items BEGIN
+-- Update timestamp only when data changes, not for read_at-only updates.
+DROP TRIGGER IF EXISTS items_updated_at;
+CREATE TRIGGER items_updated_at AFTER UPDATE ON items
+WHEN new.feed_id IS NOT old.feed_id
+  OR new.guid IS NOT old.guid
+  OR new.title IS NOT old.title
+  OR new.link IS NOT old.link
+  OR new.description IS NOT old.description
+  OR new.content IS NOT old.content
+  OR new.author IS NOT old.author
+  OR new.published IS NOT old.published
+  OR new.extracted_content IS NOT old.extracted_content
+  OR new.extracted_rich_content IS NOT old.extracted_rich_content
+  OR new.extracted_at IS NOT old.extracted_at
+  OR new.extraction_error IS NOT old.extraction_error
+  OR new.relevance_score IS NOT old.relevance_score
+  OR new.explanation IS NOT old.explanation
+  OR new.topics IS NOT old.topics
+  OR new.summary IS NOT old.summary
+  OR new.classified_at IS NOT old.classified_at
+  OR new.user_feedback IS NOT old.user_feedback
+  OR new.feedback_at IS NOT old.feedback_at
+BEGIN
     UPDATE items SET updated_at = CURRENT_TIMESTAMP WHERE id = new.id;
 END;
 

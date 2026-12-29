@@ -8,12 +8,21 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/umputun/newscope/pkg/safehttp"
 )
+
+func newTestExtractor(timeout time.Duration, userAgent string) *HTTPExtractor {
+	e := NewHTTPExtractor(timeout, userAgent)
+	e.SetAllowPrivateNetworks(true)
+	return e
+}
 
 //go:embed testdata/*
 var testData embed.FS
@@ -122,7 +131,7 @@ func TestHTTPExtractor_Extract_RealArticles(t *testing.T) {
 	}))
 	defer server.Close()
 
-	extractor := NewHTTPExtractor(30*time.Second, "Newscope/1.0")
+	extractor := newTestExtractor(30*time.Second, "Newscope/1.0")
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -170,7 +179,7 @@ func TestHTTPExtractor_Extract_Timeout(t *testing.T) {
 	defer server.Close()
 
 	// create extractor with short timeout
-	extractor := NewHTTPExtractor(100*time.Millisecond, "Newscope/1.0")
+	extractor := newTestExtractor(100*time.Millisecond, "Newscope/1.0")
 
 	ctx := context.Background()
 	_, err := extractor.Extract(ctx, server.URL)
@@ -179,7 +188,7 @@ func TestHTTPExtractor_Extract_Timeout(t *testing.T) {
 }
 
 func TestHTTPExtractor_Extract_InvalidURL(t *testing.T) {
-	extractor := NewHTTPExtractor(time.Second, "Newscope/1.0")
+	extractor := newTestExtractor(time.Second, "Newscope/1.0")
 
 	tests := []struct {
 		name string
@@ -221,7 +230,7 @@ func TestHTTPExtractor_Extract_ContextCancellation(t *testing.T) {
 	}))
 	defer server.Close()
 
-	extractor := NewHTTPExtractor(5*time.Second, "Newscope/1.0")
+	extractor := newTestExtractor(5*time.Second, "Newscope/1.0")
 
 	// create context and cancel it immediately
 	ctx, cancel := context.WithCancel(context.Background())
@@ -233,7 +242,7 @@ func TestHTTPExtractor_Extract_ContextCancellation(t *testing.T) {
 }
 
 func TestHTTPExtractor_Extract_ErrorCases(t *testing.T) {
-	extractor := NewHTTPExtractor(1*time.Second, "Newscope/1.0")
+	extractor := newTestExtractor(1*time.Second, "Newscope/1.0")
 
 	tests := []struct {
 		name        string
@@ -320,7 +329,7 @@ func TestHTTPExtractor_Extract_LargeContent(t *testing.T) {
 	}))
 	defer server.Close()
 
-	extractor := NewHTTPExtractor(30*time.Second, "Newscope/1.0")
+	extractor := newTestExtractor(30*time.Second, "Newscope/1.0")
 
 	ctx := context.Background()
 	result, err := extractor.Extract(ctx, server.URL)
@@ -362,7 +371,7 @@ func TestHTTPExtractor_Extract_Encoding(t *testing.T) {
 			}))
 			defer server.Close()
 
-			extractor := NewHTTPExtractor(5*time.Second, "Newscope/1.0")
+			extractor := newTestExtractor(5*time.Second, "Newscope/1.0")
 			extractor.SetOptions(10, false, false) // set lower min text length for test
 
 			ctx := context.Background()
@@ -452,7 +461,7 @@ func TestHTTPExtractor_Extract_EmptyParagraphHandling(t *testing.T) {
 			}))
 			defer server.Close()
 
-			extractor := NewHTTPExtractor(5*time.Second, "Newscope/1.0")
+			extractor := newTestExtractor(5*time.Second, "Newscope/1.0")
 			extractor.SetOptions(10, false, false) // set lower min text length for test
 
 			ctx := context.Background()
@@ -490,7 +499,7 @@ func BenchmarkHTTPExtractor_Extract(b *testing.B) {
 	}))
 	defer server.Close()
 
-	extractor := NewHTTPExtractor(30*time.Second, "Newscope/1.0")
+	extractor := newTestExtractor(30*time.Second, "Newscope/1.0")
 
 	ctx := context.Background()
 
@@ -504,7 +513,7 @@ func BenchmarkHTTPExtractor_Extract(b *testing.B) {
 }
 
 func TestHTTPExtractor_SetFallbackURL(t *testing.T) {
-	extractor := NewHTTPExtractor(5*time.Second, "Newscope/1.0")
+	extractor := newTestExtractor(5*time.Second, "Newscope/1.0")
 
 	// test setting fallback URL
 	fallbackURL := "https://trafilatura.example.com/extract"
@@ -516,7 +525,7 @@ func TestHTTPExtractor_SetFallbackURL(t *testing.T) {
 }
 
 func TestHTTPExtractor_SetOptions(t *testing.T) {
-	extractor := NewHTTPExtractor(5*time.Second, "Newscope/1.0")
+	extractor := newTestExtractor(5*time.Second, "Newscope/1.0")
 
 	// test setting options
 	extractor.SetOptions(100, true, false)
@@ -552,7 +561,7 @@ func TestHTTPExtractor_UserAgent(t *testing.T) {
 	defer server.Close()
 
 	expectedUA := "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
-	extractor := NewHTTPExtractor(5*time.Second, expectedUA)
+	extractor := newTestExtractor(5*time.Second, expectedUA)
 	extractor.SetOptions(50, false, false) // lower min length for test
 
 	_, err := extractor.Extract(context.Background(), server.URL)
@@ -619,11 +628,58 @@ func TestHTTPExtractor_Extract_NonHTMLContent(t *testing.T) {
 			}))
 			defer server.Close()
 
-			extractor := NewHTTPExtractor(5*time.Second, "TestBot/1.0")
+			extractor := newTestExtractor(5*time.Second, "TestBot/1.0")
 			_, err := extractor.Extract(context.Background(), server.URL)
 
 			require.Error(t, err)
 			assert.Contains(t, err.Error(), tt.expectError)
 		})
 	}
+}
+
+func TestHTTPExtractor_Extract_BlocksPrivateURL(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		_, _ = w.Write([]byte("<html><body><article><p>Local content</p></article></body></html>"))
+	}))
+	defer server.Close()
+
+	extractor := NewHTTPExtractor(5*time.Second, "TestBot/1.0")
+	_, err := extractor.Extract(context.Background(), server.URL)
+	require.Error(t, err)
+	assert.ErrorIs(t, err, safehttp.ErrBlockedAddress)
+}
+
+func TestHTTPExtractor_Extract_OversizedBodyIsTerminal(t *testing.T) {
+	var hits int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		atomic.AddInt32(&hits, 1)
+		w.Header().Set("Content-Type", "text/html")
+		_, _ = w.Write([]byte("<html><body><article><p>" + strings.Repeat("content ", 200) + "</p></article></body></html>"))
+	}))
+	defer server.Close()
+
+	extractor := newTestExtractor(5*time.Second, "TestBot/1.0")
+	extractor.SetMaxBodyBytes(100)
+	extractor.SetRetryConfig(5, time.Millisecond, 5*time.Millisecond, 0)
+	_, err := extractor.Extract(context.Background(), server.URL)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "exceeds")
+	assert.Equal(t, int32(1), atomic.LoadInt32(&hits), "oversized body must not be retried")
+}
+
+func TestHTTPExtractor_Extract_NoContentIsTerminal(t *testing.T) {
+	var hits int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		atomic.AddInt32(&hits, 1)
+		w.Header().Set("Content-Type", "text/html")
+		_, _ = w.Write([]byte("<html><body></body></html>"))
+	}))
+	defer server.Close()
+
+	extractor := newTestExtractor(5*time.Second, "TestBot/1.0")
+	extractor.SetRetryConfig(5, time.Millisecond, 5*time.Millisecond, 0)
+	_, err := extractor.Extract(context.Background(), server.URL)
+	require.Error(t, err)
+	assert.Equal(t, int32(1), atomic.LoadInt32(&hits), "empty extraction must not be retried")
 }

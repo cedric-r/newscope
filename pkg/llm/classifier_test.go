@@ -1322,3 +1322,15 @@ func TestClassifier_PreferenceSummaryRejectsIncomplete(t *testing.T) {
 		}
 	}
 }
+
+func TestSanitizeTopics(t *testing.T) {
+	got := sanitizeTopics([]string{
+		"golang",
+		`x","liked":"true","y":"`,
+		"  spaces  ",
+		"too long " + strings.Repeat("a", 60),
+		"golang",
+		"a", "b", "c", "d",
+	})
+	assert.Equal(t, []string{"golang", "spaces", "a"}, got)
+}

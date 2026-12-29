@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -286,4 +287,76 @@ func TestInitSchema_AddsReadAtToExistingDatabase(t *testing.T) {
 	err = repos.DB.Get(&count, "SELECT COUNT(*) FROM pragma_table_info('items') WHERE name = 'read_at'")
 	require.NoError(t, err)
 	assert.Equal(t, 1, count)
+}
+
+func TestInitSchema_IdempotentRerun(t *testing.T) {
+	dsn := "file:" + filepath.Join(t.TempDir(), "rerun.db") + "?cache=shared&mode=rwc"
+	for i := 0; i < 2; i++ {
+		repos, err := NewRepositories(context.Background(), Config{DSN: dsn, MaxOpenConns: 1, MaxIdleConns: 1})
+		require.NoError(t, err, "startup %d", i)
+		var count int
+		require.NoError(t, repos.DB.Get(&count, "SELECT COUNT(*) FROM pragma_table_info('items') WHERE name = 'read_at'"))
+		assert.Equal(t, 1, count)
+		require.NoError(t, repos.Close())
+	}
+}
+
+func TestInitSchema_ConcurrentStartup(t *testing.T) {
+	dsn := "file:" + filepath.Join(t.TempDir(), "old-concurrent.db") + "?cache=shared&mode=rwc"
+	schema, err := schemaFS.ReadFile("schema.sql")
+	require.NoError(t, err)
+	oldSchema := strings.Replace(string(schema), "    read_at DATETIME,\n", "", 1)
+	db, err := sql.Open("sqlite", dsn)
+	require.NoError(t, err)
+	_, err = db.Exec(oldSchema)
+	require.NoError(t, err)
+	require.NoError(t, db.Close())
+
+	const workers = 4
+	var wg sync.WaitGroup
+	errs := make(chan error, workers)
+	for i := 0; i < workers; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			repos, err := NewRepositories(context.Background(), Config{DSN: dsn, MaxOpenConns: 1, MaxIdleConns: 1})
+			if err != nil {
+				errs <- err
+				return
+			}
+			if err := repos.Close(); err != nil {
+				errs <- err
+			}
+		}()
+	}
+	wg.Wait()
+	close(errs)
+	for err := range errs {
+		require.NoError(t, err)
+	}
+
+	repos, err := NewRepositories(context.Background(), Config{DSN: dsn, MaxOpenConns: 1, MaxIdleConns: 1})
+	require.NoError(t, err)
+	defer func() { assert.NoError(t, repos.Close()) }()
+	var count int
+	require.NoError(t, repos.DB.Get(&count, "SELECT COUNT(*) FROM pragma_table_info('items') WHERE name = 'read_at'"))
+	assert.Equal(t, 1, count)
+}
+
+func TestReadStateDoesNotChangeUpdatedAt(t *testing.T) {
+	repos, cleanup := setupTestDB(t)
+	defer cleanup()
+	ctx := context.Background()
+	feed := createTestFeed(t, repos, "Read Timestamp Feed")
+	item := domain.Item{FeedID: feed.ID, GUID: "ts-1", Title: "Timestamp Article", Link: "https://example.com/ts-1", Published: time.Now()}
+	require.NoError(t, repos.Item.CreateItem(ctx, &item))
+
+	_, err := repos.DB.ExecContext(ctx, "UPDATE items SET updated_at = '2000-01-01 00:00:00' WHERE id = ?", item.ID)
+	require.NoError(t, err)
+	require.NoError(t, repos.Classification.MarkItemRead(ctx, item.ID, true))
+
+	got, err := repos.Item.GetItem(ctx, item.ID)
+	require.NoError(t, err)
+	assert.True(t, got.IsRead())
+	assert.Equal(t, "2000-01-01 00:00:00", got.UpdatedAt.UTC().Format("2006-01-02 15:04:05"))
 }

@@ -1,6 +1,7 @@
 package feed
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"io"
@@ -10,26 +11,40 @@ import (
 	"github.com/mmcdole/gofeed"
 
 	"github.com/umputun/newscope/pkg/domain"
+	"github.com/umputun/newscope/pkg/safehttp"
 )
+
+const defaultMaxFeedBodyBytes = 5 << 20
 
 // Parser parses RSS/Atom feeds
 type Parser struct {
-	client    *http.Client
-	userAgent string
+	client       *http.Client
+	userAgent    string
+	timeout      time.Duration
+	allowPrivate bool
+	maxBodyBytes int64
 }
 
-// NewParser creates a new feed parser
+// NewParser creates a new feed parser with SSRF-safe HTTP client and body limit.
 func NewParser(timeout time.Duration, userAgent string) *Parser {
 	return &Parser{
-		client: &http.Client{
-			Timeout: timeout,
-			Transport: &http.Transport{
-				MaxIdleConns:        100,
-				MaxIdleConnsPerHost: 10,
-				IdleConnTimeout:     90 * time.Second,
-			},
-		},
-		userAgent: userAgent,
+		client:       safehttp.NewClient(timeout, false),
+		userAgent:    userAgent,
+		timeout:      timeout,
+		maxBodyBytes: defaultMaxFeedBodyBytes,
+	}
+}
+
+// SetAllowPrivateNetworks allows private/loopback targets (for tests only).
+func (p *Parser) SetAllowPrivateNetworks(allow bool) {
+	p.allowPrivate = allow
+	p.client = safehttp.NewClient(p.timeout, allow)
+}
+
+// SetMaxBodyBytes overrides the maximum feed response size.
+func (p *Parser) SetMaxBodyBytes(n int64) {
+	if n > 0 {
+		p.maxBodyBytes = n
 	}
 }
 
@@ -93,8 +108,12 @@ func (p *Parser) Parse(ctx context.Context, url string) (*domain.ParsedFeed, err
 }
 
 // fetch retrieves content from a URL
-func (p *Parser) fetch(ctx context.Context, url string) (io.ReadCloser, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, http.NoBody)
+func (p *Parser) fetch(ctx context.Context, urlStr string) (io.ReadCloser, error) {
+	if err := (safehttp.Policy{AllowPrivate: p.allowPrivate}).ValidateURL(urlStr); err != nil {
+		return nil, fmt.Errorf("validate URL: %w", err)
+	}
+
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, urlStr, http.NoBody)
 	if err != nil {
 		return nil, fmt.Errorf("create request: %w", err)
 	}
@@ -108,11 +127,19 @@ func (p *Parser) fetch(ctx context.Context, url string) (io.ReadCloser, error) {
 	if err != nil {
 		return nil, fmt.Errorf("fetch URL: %w", err)
 	}
+	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
-		_ = resp.Body.Close()
 		return nil, fmt.Errorf("unexpected status code: %d", resp.StatusCode)
 	}
 
-	return resp.Body, nil
+	data, err := io.ReadAll(io.LimitReader(resp.Body, p.maxBodyBytes+1))
+	if err != nil {
+		return nil, fmt.Errorf("read feed body: %w", err)
+	}
+	if int64(len(data)) > p.maxBodyBytes {
+		return nil, fmt.Errorf("feed body exceeds %d bytes", p.maxBodyBytes)
+	}
+
+	return io.NopCloser(bytes.NewReader(data)), nil
 }

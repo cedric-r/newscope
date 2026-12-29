@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"regexp"
 	"strings"
 	"time"
 	"unicode"
@@ -15,6 +16,26 @@ import (
 	"github.com/umputun/newscope/pkg/config"
 	"github.com/umputun/newscope/pkg/domain"
 )
+
+var topicNameRegex = regexp.MustCompile(`^[\p{L}\p{N}\s-]{1,50}$`)
+
+// sanitizeTopics trims and filters model-produced topics to the same rules as manual topics.
+func sanitizeTopics(topics []string) []string {
+	result := make([]string, 0, len(topics))
+	seen := make(map[string]bool)
+	for _, topic := range topics {
+		topic = strings.TrimSpace(topic)
+		if !topicNameRegex.MatchString(topic) || seen[topic] {
+			continue
+		}
+		seen[topic] = true
+		result = append(result, topic)
+		if len(result) == 3 {
+			break
+		}
+	}
+	return result
+}
 
 // Classifier uses LLM to classify articles
 type Classifier struct {
@@ -384,6 +405,7 @@ func (c *Classifier) parseResponse(content string, articles []domain.Item) ([]do
 			} else if class.Score > 10 {
 				class.Score = 10
 			}
+			class.Topics = sanitizeTopics(class.Topics)
 			valid = append(valid, class)
 		}
 	}

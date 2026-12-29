@@ -249,7 +249,8 @@ document.addEventListener('htmx:beforeRequest', function(event) {
 
 
 // Mark an article as read when its title link is opened (or its content is shown in-app).
-// When server.hide_read is enabled, the card is removed immediately from the current list.
+// When server.hide_read is enabled, the card is removed immediately from the current list
+// and restored if the request fails.
 document.addEventListener('click', function(event) {
     const card = event.target.closest('.article-card');
     if (!card) return;
@@ -260,17 +261,23 @@ document.addEventListener('click', function(event) {
     const contentButton = event.target.closest('button.btn-content');
     if (!titleLink && !contentButton) return;
 
+    const list = document.getElementById('articles-with-pagination');
+    let placeholder = null;
+    if (list && list.dataset.hideRead === 'true' && card.parentNode) {
+        placeholder = document.createComment('article');
+        card.parentNode.replaceChild(placeholder, card);
+    }
+
     fetch('/api/v1/articles/' + encodeURIComponent(articleID) + '/read', {
         method: 'POST',
         keepalive: true
-    }).catch(function() {});
-
-    if (titleLink) {
-        const list = document.getElementById('articles-with-pagination');
-        if (list && list.dataset.hideRead === 'true') {
-            card.remove();
+    }).then(function(resp) {
+        if (!resp.ok) throw new Error('read status failed');
+    }).catch(function() {
+        if (placeholder && placeholder.parentNode) {
+            placeholder.parentNode.replaceChild(card, placeholder);
         }
-    }
+    });
 });
 
 // Mark every article matching the current list filters as read
@@ -292,7 +299,12 @@ function markAllRead() {
         body: params.toString()
     }).then(function(resp) {
         if (resp.ok) {
-            window.location.reload();
+            const sortFilter = document.getElementById('sort-filter');
+            if (window.htmx && sortFilter) {
+                htmx.trigger(sortFilter, 'change');
+            } else {
+                window.location.reload();
+            }
         } else {
             alert('Failed to mark all articles as read');
         }

@@ -100,32 +100,54 @@ func (r *Repositories) Ping(ctx context.Context) error {
 	return r.DB.PingContext(ctx)
 }
 
-// initSchema creates tables if they don't exist
+// initSchema creates tables if they don't exist and applies additive migrations.
+// The schema and migrations run in one immediate transaction so concurrent startups
+// serialize instead of racing on check-then-ALTER operations.
 func initSchema(ctx context.Context, db *sqlx.DB) error {
 	schema, err := schemaFS.ReadFile("schema.sql")
 	if err != nil {
 		return fmt.Errorf("read schema: %w", err)
 	}
 
-	if _, err := db.ExecContext(ctx, string(schema)); err != nil {
+	conn, err := db.Connx(ctx)
+	if err != nil {
+		return fmt.Errorf("get schema connection: %w", err)
+	}
+	defer conn.Close()
+
+	if _, err := conn.ExecContext(ctx, "BEGIN IMMEDIATE"); err != nil {
+		return fmt.Errorf("begin schema transaction: %w", err)
+	}
+	committed := false
+	defer func() {
+		if !committed {
+			_, _ = conn.ExecContext(context.Background(), "ROLLBACK")
+		}
+	}()
+
+	if _, err := conn.ExecContext(ctx, string(schema)); err != nil {
 		return fmt.Errorf("execute schema: %w", err)
 	}
 
 	// migrate existing databases: add read_at to items if it is missing
 	var readColumnCount int
-	if err := db.GetContext(ctx, &readColumnCount,
+	if err := conn.GetContext(ctx, &readColumnCount,
 		"SELECT COUNT(*) FROM pragma_table_info('items') WHERE name = 'read_at'"); err != nil {
 		return fmt.Errorf("check items.read_at column: %w", err)
 	}
 	if readColumnCount == 0 {
-		if _, err := db.ExecContext(ctx, "ALTER TABLE items ADD COLUMN read_at DATETIME"); err != nil {
+		if _, err := conn.ExecContext(ctx, "ALTER TABLE items ADD COLUMN read_at DATETIME"); err != nil {
 			return fmt.Errorf("add items.read_at column: %w", err)
 		}
 	}
-	if _, err := db.ExecContext(ctx, "CREATE INDEX IF NOT EXISTS idx_items_read_at ON items(read_at)"); err != nil {
+	if _, err := conn.ExecContext(ctx, "CREATE INDEX IF NOT EXISTS idx_items_read_at ON items(read_at)"); err != nil {
 		return fmt.Errorf("create read_at index: %w", err)
 	}
 
+	if _, err := conn.ExecContext(ctx, "COMMIT"); err != nil {
+		return fmt.Errorf("commit schema transaction: %w", err)
+	}
+	committed = true
 	return nil
 }
 
