@@ -6,7 +6,7 @@ Newscope can hide articles that have already been read or voted on. Both filters
 
 ```yaml
 server:
-  hide_read: true    # hide read articles and show Mark Read controls
+  hide_read: true    # hide read articles and show Mark All Read control
   hide_voted: true   # hide liked/disliked articles
 ```
 
@@ -14,7 +14,7 @@ Both options default to `false`. They can also be toggled at runtime in **Settin
 
 | Option | Default | What it does |
 | :-- | :-- | :-- |
-| `server.hide_read` | `false` | Records read state, hides read articles from lists/search/RSS, and renders the Mark Read and Mark All Read buttons |
+| `server.hide_read` | `false` | Records read state, hides read articles from lists/search/RSS, and renders the Mark All Read button; the per-article Mark Read button is always shown |
 | `server.hide_voted` | `false` | Hides articles with `like` or `dislike` feedback from lists/search/RSS |
 
 ## What counts as read
@@ -36,7 +36,7 @@ The **Settings → Preferences** tab includes an **Article Visibility** section 
 
 ### Mark Read
 
-When `server.hide_read: true`, each article card (expanded and condensed views) includes a **Mark Read** button. Clicking it calls `POST /api/v1/articles/{id}/read` through HTMX; the handler returns an empty `200` response so HTMX removes the card from the current list. The card is also removed immediately when the title link or **Show Content** is clicked.
+Each article card (expanded and condensed views) always includes a **Mark Read** button, regardless of `server.hide_read`. Clicking it calls `POST /api/v1/articles/{id}/read` through HTMX. When `server.hide_read` is enabled, the handler returns an empty `200` response so HTMX removes the card from the current list; when it is disabled the card stays in place and refreshes with a read marker. With `server.hide_read` enabled the card is also removed immediately when the title link or **Show Content** is clicked.
 
 ### Mark All Read
 

@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -89,38 +90,111 @@ func TestServer_MarkReadButtonVisibility(t *testing.T) {
 		return w.Body.String()
 	}
 
-	hidden := render(true)
-	assert.Contains(t, hidden, `class="btn-mark-read"`)
-	assert.Contains(t, hidden, `class="btn-mark-read-small"`)
-	assert.Contains(t, hidden, `hx-post="/api/v1/articles/7/read"`)
+	for _, hideRead := range []bool{true, false} {
+		body := render(hideRead)
+		assert.Contains(t, body, `class="btn-mark-read"`)
+		assert.Contains(t, body, `class="btn-mark-read-small"`)
+		assert.Contains(t, body, `hx-post="/api/v1/articles/7/read"`)
+		assert.Contains(t, body, "Mark Read")
+	}
 
-	shown := render(false)
-	assert.NotContains(t, shown, "btn-mark-read")
-}
-
-func TestServer_MarkReadHandler_HTMX(t *testing.T) {
+	now := time.Now()
+	readArticle := &domain.ClassifiedItem{
+		Item:           &domain.Item{ID: 8, Title: "Read Article", Link: "https://example.com/8", ReadAt: &now},
+		Classification: &domain.Classification{Score: 7.5},
+	}
 	cfg := &mocks.ConfigProviderMock{
 		GetServerConfigFunc: func() (string, time.Duration) { return ":8080", 30 * time.Second },
 		GetFullConfigFunc:   func() *config.Config { return &config.Config{} },
 	}
-	var called bool
-	database := &mocks.DatabaseMock{
-		MarkItemReadFunc: func(_ context.Context, itemID int64, read bool) error {
-			called = true
-			assert.Equal(t, int64(9), itemID)
-			assert.True(t, read)
-			return nil
-		},
-	}
-	srv := testServer(t, cfg, database, &mocks.SchedulerMock{})
-	req := httptest.NewRequest(http.MethodPost, "/api/v1/articles/9/read", http.NoBody)
-	req.SetPathValue("id", "9")
-	req.Header.Set("HX-Request", "true")
+	srv := testServer(t, cfg, &mocks.DatabaseMock{}, &mocks.SchedulerMock{})
 	w := httptest.NewRecorder()
-	srv.markReadHandler(w, req)
-	assert.Equal(t, http.StatusOK, w.Code)
-	assert.Empty(t, w.Body.String())
-	assert.True(t, called)
+	srv.renderArticleCard(w, readArticle)
+	body := w.Body.String()
+	assert.Contains(t, body, "btn-mark-read active")
+	assert.Contains(t, body, "✓ Read")
+}
+
+func TestServer_MarkReadHandler_HTMX(t *testing.T) {
+	t.Run("hide read enabled removes card with empty response", func(t *testing.T) {
+		var c config.Config
+		c.Server.HideRead = true
+		cfg := &mocks.ConfigProviderMock{
+			GetServerConfigFunc: func() (string, time.Duration) { return ":8080", 30 * time.Second },
+			GetFullConfigFunc:   func() *config.Config { return &c },
+		}
+		var called bool
+		database := &mocks.DatabaseMock{
+			MarkItemReadFunc: func(_ context.Context, itemID int64, read bool) error {
+				called = true
+				assert.Equal(t, int64(9), itemID)
+				assert.True(t, read)
+				return nil
+			},
+		}
+		srv := testServer(t, cfg, database, &mocks.SchedulerMock{})
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/articles/9/read", http.NoBody)
+		req.SetPathValue("id", "9")
+		req.Header.Set("HX-Request", "true")
+		w := httptest.NewRecorder()
+		srv.markReadHandler(w, req)
+		assert.Equal(t, http.StatusOK, w.Code)
+		assert.Empty(t, w.Body.String())
+		assert.True(t, called)
+	})
+
+	t.Run("hide read disabled keeps card and marks it read", func(t *testing.T) {
+		cfg := &mocks.ConfigProviderMock{
+			GetServerConfigFunc: func() (string, time.Duration) { return ":8080", 30 * time.Second },
+			GetFullConfigFunc:   func() *config.Config { return &config.Config{} },
+		}
+		now := time.Now()
+		var called bool
+		database := &mocks.DatabaseMock{
+			MarkItemReadFunc: func(_ context.Context, itemID int64, read bool) error {
+				called = true
+				assert.Equal(t, int64(9), itemID)
+				assert.True(t, read)
+				return nil
+			},
+			GetClassifiedItemFunc: func(_ context.Context, itemID int64) (*domain.ClassifiedItem, error) {
+				return &domain.ClassifiedItem{
+					Item:           &domain.Item{ID: itemID, Title: "Kept Article", Link: "https://example.com/9", ReadAt: &now},
+					Classification: &domain.Classification{Score: 7.5},
+				}, nil
+			},
+		}
+		srv := testServer(t, cfg, database, &mocks.SchedulerMock{})
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/articles/9/read", http.NoBody)
+		req.SetPathValue("id", "9")
+		req.Header.Set("HX-Request", "true")
+		w := httptest.NewRecorder()
+		srv.markReadHandler(w, req)
+		assert.Equal(t, http.StatusOK, w.Code)
+		assert.True(t, called)
+		assert.Contains(t, w.Body.String(), "Kept Article")
+		assert.Contains(t, w.Body.String(), "btn-mark-read active")
+	})
+
+	t.Run("hide read disabled falls back to 204 when reload fails", func(t *testing.T) {
+		cfg := &mocks.ConfigProviderMock{
+			GetServerConfigFunc: func() (string, time.Duration) { return ":8080", 30 * time.Second },
+			GetFullConfigFunc:   func() *config.Config { return &config.Config{} },
+		}
+		database := &mocks.DatabaseMock{
+			MarkItemReadFunc: func(_ context.Context, _ int64, _ bool) error { return nil },
+			GetClassifiedItemFunc: func(_ context.Context, _ int64) (*domain.ClassifiedItem, error) {
+				return nil, errors.New("reload failed")
+			},
+		}
+		srv := testServer(t, cfg, database, &mocks.SchedulerMock{})
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/articles/9/read", http.NoBody)
+		req.SetPathValue("id", "9")
+		req.Header.Set("HX-Request", "true")
+		w := httptest.NewRecorder()
+		srv.markReadHandler(w, req)
+		assert.Equal(t, http.StatusNoContent, w.Code)
+	})
 }
 
 func TestServer_MarkAllReadHandler(t *testing.T) {

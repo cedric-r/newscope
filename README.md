@@ -20,7 +20,7 @@ In addition to intelligent feed curation, newscope provides:
 - Modern web UI with multiple view modes
 - Real-time feed updates
 - Full-text search with partial word matching
-- Optional hide-once-read mode (`server.hide_read`, toggleable in Settings): read articles are hidden from lists, search and RSS, with per-article **Mark Read** and page-level **Mark All Read** buttons
+- Optional hide-once-read mode (`server.hide_read`, toggleable in Settings): read articles are hidden from lists, search and RSS, with always-available per-article **Mark Read** and page-level **Mark All Read** buttons
 - Optional hide-voted mode (`server.hide_voted`, toggleable in Settings): liked and disliked articles are hidden from lists, search and RSS (the Liked filter still shows liked articles)
 
 ## Basic Usage
@@ -203,7 +203,7 @@ Create `config.yml`:
 server:
   listen: "${NEWSCOPE_LISTEN}"       # empty/unset -> 127.0.0.1:8080; container sets NEWSCOPE_LISTEN=:8080
   base_url: "http://localhost:8080"  # Change for production
-  hide_read: false                  # Hide read articles and show Mark Read controls
+  hide_read: false                  # Hide read articles and show Mark All Read control
   hide_voted: false                 # Hide liked/disliked articles
 
 database:
@@ -249,11 +249,11 @@ With `extraction.enabled: false` articles are classified from the content provid
 
 Both options default to `false` and are independent:
 
-- `server.hide_read` records when an article is read (opening its title link or showing its content in-app). When enabled:
+- `server.hide_read` records when an article is read (opening its title link or showing its content in-app). Each article card always shows a **Mark Read** button; when `server.hide_read` is enabled:
   - read articles are excluded from the article list, search results and generated RSS feeds;
-  - each article card shows a **Mark Read** button;
   - the top of the articles page shows a **Mark All Read** button next to **★ Liked**, which marks every unread article matching the current score/topic/feed/liked filters;
-  - the card disappears from the list immediately after it is marked read.
+  - the card disappears from the list immediately after it is marked read;
+  - when disabled, clicking **Mark Read** records the read state but keeps the card visible with a read marker.
 - `server.hide_voted` hides articles after they receive a like or dislike. The **★ Liked** filter overrides this option, so you can still review liked articles.
 
 Read and voted items remain in the database (`items.read_at` and `items.user_feedback`); disable the option in **Settings → Preferences → Article Visibility** (or set it back to `false` in `config.yml` and restart) to display them again. Runtime settings toggled in the Settings page are persisted in the database and apply immediately. See [docs/hide-read-and-voted.md](docs/hide-read-and-voted.md) for details, API examples and database notes.
@@ -272,7 +272,7 @@ The **Articles** page provides:
 - Source filtering (clickable feed names)
 - View modes: Expanded (⊞) or Condensed (☰)
 - Sort options: date, score, or source
-- **Mark Read** buttons on article cards and **Mark All Read** at the top when `server.hide_read` is enabled
+- **Mark Read** buttons on article cards (always) and **Mark All Read** at the top when `server.hide_read` is enabled
 
 ### Searching Articles
 

@@ -44,8 +44,19 @@ func (s *Server) setReadStatus(w http.ResponseWriter, r *http.Request, read bool
 	}
 
 	if r.Header.Get("HX-Request") == "true" {
-		// empty 200 body with outerHTML swap removes the card from the list
-		w.WriteHeader(http.StatusOK)
+		if s.hideReadEnabled() {
+			// empty 200 body with outerHTML swap removes the card from the list
+			w.WriteHeader(http.StatusOK)
+			return
+		}
+		// Without hide_read the card stays; return the updated card so the
+		// read marker reflects the new state.
+		if article, err := s.db.GetClassifiedItem(r.Context(), id); err == nil {
+			s.renderArticleCard(w, article)
+			return
+		}
+		// 204 tells HTMX to keep the existing card when the reload fails
+		w.WriteHeader(http.StatusNoContent)
 		return
 	}
 

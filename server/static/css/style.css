@@ -2251,3 +2251,10 @@ html.dark-theme .theme-toggle .moon-icon {
     margin: 0.5rem 0 0 3.75rem;
     font-size: 0.875rem;
 }
+
+.btn-mark-read.active,
+.btn-mark-read-small.active {
+    background-color: var(--success-color);
+    color: white;
+    border-color: var(--success-color);
+}
