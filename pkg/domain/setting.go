@@ -19,4 +19,5 @@ const (
 	SettingPreferenceSummaryLastUpdate = "preference_summary_last_update"
 	SettingHideRead                    = "hide_read"
 	SettingHideVoted                   = "hide_voted"
+	SettingHideVisited                 = "hide_visited"
 )

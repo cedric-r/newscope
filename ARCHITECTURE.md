@@ -98,7 +98,7 @@ Items to process → Channel → Workers → Extract & Classify → Database
 
 **Important tables:**
 - `feeds` - RSS feed sources
-- `items` - Individual articles, including `read_at` (nullable read timestamp) and `user_feedback` (like/dislike)
+- `items` - Individual articles, including `read_at` / `visited_at` (nullable read and visited timestamps) and `user_feedback` (like/dislike)
 - `settings` - Key-value configuration store
 
 **Finding things:**
@@ -106,7 +106,7 @@ Items to process → Channel → Workers → Extract & Classify → Database
 - Article operations: Methods with `Item*` (e.g., `GetClassifiedItems`, `UpdateItemFeedback`)
 - Read state: `MarkItemRead` marks one article read/unread; `MarkAllRead` bulk-marks unread articles matching a filter; list/search/RSS queries apply `HideRead` / `HideVoted` filters
 - Search functionality: `SearchItems` uses SQLite FTS5; the FTS/`updated_at` triggers skip read-state-only updates
-- Schema migration: `initSchema` runs schema and the `read_at` migration in one immediate transaction
+- Schema migration: `initSchema` runs schema and the `read_at` / `visited_at` migrations in one immediate transaction
 
 ### Feed System (`pkg/feed`)
 
@@ -239,7 +239,7 @@ Items to process → Channel → Workers → Extract & Classify → Database
 1. Opening a title link, Show Content, or the Mark Read button calls POST /api/v1/articles/{id}/read
 
 2. Server runs MarkItemRead
-   - Sets items.read_at = datetime('now')
+   - Sets items.read_at or items.visited_at = datetime('now')
 
 3. When server.hide_read is enabled
    - Read articles are excluded from list, count, search and RSS queries

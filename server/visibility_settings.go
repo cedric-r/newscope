@@ -22,6 +22,13 @@ func (s *Server) hideVotedEnabled() bool {
 	return s.hideVoted
 }
 
+// hideVisitedEnabled returns the effective runtime value for hiding visited articles.
+func (s *Server) hideVisitedEnabled() bool {
+	s.visibilityMu.RLock()
+	defer s.visibilityMu.RUnlock()
+	return s.hideVisited
+}
+
 func (s *Server) setHideReadEnabled(enabled bool) {
 	s.visibilityMu.Lock()
 	s.hideRead = enabled
@@ -34,14 +41,21 @@ func (s *Server) setHideVotedEnabled(enabled bool) {
 	s.visibilityMu.Unlock()
 }
 
+func (s *Server) setHideVisitedEnabled(enabled bool) {
+	s.visibilityMu.Lock()
+	s.hideVisited = enabled
+	s.visibilityMu.Unlock()
+}
+
 // LoadVisibilitySettings loads persisted runtime visibility overrides. Missing
 // DB settings leave the config.yml defaults in place.
 func (s *Server) LoadVisibilitySettings(ctx context.Context) {
 	cfg := s.config.GetFullConfig()
-	hideRead, hideVoted := false, false
+	hideRead, hideVoted, hideVisited := false, false, false
 	if cfg != nil {
 		hideRead = cfg.Server.HideRead
 		hideVoted = cfg.Server.HideVoted
+		hideVisited = cfg.Server.HideVisited
 	}
 
 	if value, err := s.db.GetSetting(ctx, domain.SettingHideRead); err != nil {
@@ -54,33 +68,50 @@ func (s *Server) LoadVisibilitySettings(ctx context.Context) {
 	} else if value != "" {
 		hideVoted = value == "true"
 	}
+	if value, err := s.db.GetSetting(ctx, domain.SettingHideVisited); err != nil {
+		log.Printf("[WARN] failed to load %s setting: %v", domain.SettingHideVisited, err)
+	} else if value != "" {
+		hideVisited = value == "true"
+	}
 
 	s.visibilityMu.Lock()
 	s.hideRead = hideRead
 	s.hideVoted = hideVoted
+	s.hideVisited = hideVisited
 	s.visibilityMu.Unlock()
 }
 
 // hideReadToggleHandler toggles the hide-read runtime setting and returns the
 // updated settings section for HTMX outerHTML replacement.
 func (s *Server) hideReadToggleHandler(w http.ResponseWriter, r *http.Request) {
-	s.toggleVisibilitySetting(w, r, true)
+	s.toggleVisibilitySetting(w, r, domain.SettingHideRead)
 }
 
 // hideVotedToggleHandler toggles the hide-voted runtime setting.
 func (s *Server) hideVotedToggleHandler(w http.ResponseWriter, r *http.Request) {
-	s.toggleVisibilitySetting(w, r, false)
+	s.toggleVisibilitySetting(w, r, domain.SettingHideVoted)
 }
 
-func (s *Server) toggleVisibilitySetting(w http.ResponseWriter, r *http.Request, hideRead bool) {
-	ctx := r.Context()
-	key := domain.SettingHideVoted
-	newValue := !s.hideVotedEnabled()
-	if hideRead {
-		key = domain.SettingHideRead
-		newValue = !s.hideReadEnabled()
-	}
+// hideVisitedToggleHandler toggles the hide-visited runtime setting.
+func (s *Server) hideVisitedToggleHandler(w http.ResponseWriter, r *http.Request) {
+	s.toggleVisibilitySetting(w, r, domain.SettingHideVisited)
+}
 
+func (s *Server) toggleVisibilitySetting(w http.ResponseWriter, r *http.Request, key string) {
+	ctx := r.Context()
+	var current bool
+	switch key {
+	case domain.SettingHideRead:
+		current = s.hideReadEnabled()
+	case domain.SettingHideVoted:
+		current = s.hideVotedEnabled()
+	case domain.SettingHideVisited:
+		current = s.hideVisitedEnabled()
+	default:
+		s.respondWithError(w, http.StatusBadRequest, "Unknown visibility setting", nil)
+		return
+	}
+	newValue := !current
 	value := "false"
 	if newValue {
 		value = "true"
@@ -91,18 +122,23 @@ func (s *Server) toggleVisibilitySetting(w http.ResponseWriter, r *http.Request,
 		return
 	}
 
-	if hideRead {
+	switch key {
+	case domain.SettingHideRead:
 		s.setHideReadEnabled(newValue)
-	} else {
+	case domain.SettingHideVoted:
 		s.setHideVotedEnabled(newValue)
+	case domain.SettingHideVisited:
+		s.setHideVisitedEnabled(newValue)
 	}
 
 	data := struct {
-		HideRead  bool
-		HideVoted bool
+		HideRead    bool
+		HideVoted   bool
+		HideVisited bool
 	}{
-		HideRead:  s.hideReadEnabled(),
-		HideVoted: s.hideVotedEnabled(),
+		HideRead:    s.hideReadEnabled(),
+		HideVoted:   s.hideVotedEnabled(),
+		HideVisited: s.hideVisitedEnabled(),
 	}
 	if err := s.templates.ExecuteTemplate(w, "visibility-settings", data); err != nil {
 		s.respondWithError(w, http.StatusInternalServerError, "Failed to render visibility settings", err)

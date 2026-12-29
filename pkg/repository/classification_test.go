@@ -1648,7 +1648,7 @@ func TestClassificationRepository_GetTopicsFilteredWithFilter(t *testing.T) {
 	assert.Contains(t, all, "likedonly")
 	assert.Contains(t, all, "visible")
 
-	filtered, err := repos.Classification.GetTopicsFilteredWithFilter(ctx, 0, true, true)
+	filtered, err := repos.Classification.GetTopicsFilteredWithFilter(ctx, 0, true, true, false)
 	require.NoError(t, err)
 	assert.Equal(t, []string{"visible"}, filtered)
 }
@@ -1676,4 +1676,88 @@ func TestClassificationRepository_MarkAllReadFeedFilter(t *testing.T) {
 	gotB, err := repos.Item.GetItem(ctx, items[1].ID)
 	require.NoError(t, err)
 	assert.False(t, gotB.IsRead())
+}
+
+func TestClassificationRepository_HideVisitedAndMarkVisited(t *testing.T) {
+	repos, cleanup := setupTestDB(t)
+	defer cleanup()
+	ctx := context.Background()
+	feed := createTestFeed(t, repos, "Visited Feed")
+	items := []domain.Item{
+		{FeedID: feed.ID, GUID: "vis-1", Title: "Visited Article", Link: "https://example.com/vis-1", Published: time.Now().Add(-2 * time.Hour)},
+		{FeedID: feed.ID, GUID: "vis-2", Title: "Unvisited Article", Link: "https://example.com/vis-2", Published: time.Now().Add(-1 * time.Hour)},
+	}
+	for i := range items {
+		require.NoError(t, repos.Item.CreateItem(ctx, &items[i]))
+		require.NoError(t, repos.Item.UpdateItemClassification(ctx, items[i].ID, &domain.Classification{
+			GUID: items[i].GUID, Score: 8, Topics: []string{"tech"}, Summary: "s",
+		}))
+	}
+	_, err := repos.DB.ExecContext(ctx, "UPDATE items SET updated_at = '2000-01-01 00:00:00' WHERE id = ?", items[0].ID)
+	require.NoError(t, err)
+	require.NoError(t, repos.Classification.MarkItemVisited(ctx, items[0].ID, true))
+
+	got, err := repos.Item.GetItem(ctx, items[0].ID)
+	require.NoError(t, err)
+	assert.True(t, got.IsVisited())
+	assert.NotNil(t, got.VisitedAt)
+	assert.Equal(t, "2000-01-01 00:00:00", got.UpdatedAt.UTC().Format("2006-01-02 15:04:05"), "visited-only update should not bump updated_at")
+
+	baseFilter := &domain.ItemFilter{MinScore: 0, SortBy: "published", Limit: 10}
+	all, err := repos.Classification.GetClassifiedItems(ctx, baseFilter)
+	require.NoError(t, err)
+	assert.Len(t, all, 2)
+
+	baseFilter.HideVisited = true
+	visible, err := repos.Classification.GetClassifiedItems(ctx, baseFilter)
+	require.NoError(t, err)
+	require.Len(t, visible, 1)
+	assert.Equal(t, "Unvisited Article", visible[0].Title)
+
+	count, err := repos.Classification.GetClassifiedItemsCount(ctx, baseFilter)
+	require.NoError(t, err)
+	assert.Equal(t, 1, count)
+
+	search, err := repos.Classification.SearchItems(ctx, "Article", baseFilter)
+	require.NoError(t, err)
+	assert.Len(t, search, 1)
+	searchCount, err := repos.Classification.GetSearchItemsCount(ctx, "Article", baseFilter)
+	require.NoError(t, err)
+	assert.Equal(t, 1, searchCount)
+
+	topics, err := repos.Classification.GetTopicsFilteredWithFilter(ctx, 0, false, false, true)
+	require.NoError(t, err)
+	assert.Equal(t, []string{"tech"}, topics) // topic remains because unvisited item still has it
+
+	require.NoError(t, repos.Classification.MarkItemVisited(ctx, items[0].ID, false))
+	visible, err = repos.Classification.GetClassifiedItems(ctx, baseFilter)
+	require.NoError(t, err)
+	assert.Len(t, visible, 2)
+	require.ErrorIs(t, repos.Classification.MarkItemVisited(ctx, 999999, true), ErrItemNotFound)
+}
+
+func TestClassificationRepository_MarkAllReadHideVisitedFilter(t *testing.T) {
+	repos, cleanup := setupTestDB(t)
+	defer cleanup()
+	ctx := context.Background()
+	feed := createTestFeed(t, repos, "Visited MarkAll Feed")
+	items := []domain.Item{
+		{FeedID: feed.ID, GUID: "vm-1", Title: "Visited", Link: "https://example.com/vm-1", Published: time.Now()},
+		{FeedID: feed.ID, GUID: "vm-2", Title: "Unvisited", Link: "https://example.com/vm-2", Published: time.Now()},
+	}
+	for i := range items {
+		require.NoError(t, repos.Item.CreateItem(ctx, &items[i]))
+		require.NoError(t, repos.Item.UpdateItemClassification(ctx, items[i].ID, &domain.Classification{GUID: items[i].GUID, Score: 8, Topics: []string{"tech"}, Summary: "s"}))
+	}
+	require.NoError(t, repos.Classification.MarkItemVisited(ctx, items[0].ID, true))
+
+	count, err := repos.Classification.MarkAllRead(ctx, &domain.ItemFilter{HideVisited: true})
+	require.NoError(t, err)
+	assert.Equal(t, int64(1), count)
+	got0, err := repos.Item.GetItem(ctx, items[0].ID)
+	require.NoError(t, err)
+	assert.False(t, got0.IsRead())
+	got1, err := repos.Item.GetItem(ctx, items[1].ID)
+	require.NoError(t, err)
+	assert.True(t, got1.IsRead())
 }

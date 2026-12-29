@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"fmt"
 	"net/url"
 	"strings"
 	"time"
@@ -132,6 +133,7 @@ func (r *RepositoryAdapter) GetClassifiedItemsWithFilters(ctx context.Context, r
 		ShowLikedOnly: req.ShowLikedOnly,
 		HideRead:      req.HideRead,
 		HideVoted:     req.HideVoted,
+		HideVisited:   req.HideVisited,
 	}
 
 	// get items from repository
@@ -146,6 +148,7 @@ func (r *RepositoryAdapter) GetClassifiedItemsWithFilters(ctx context.Context, r
 		classified := *item
 		classified.FeedName = getFeedDisplayName(item.FeedName, item.FeedURL)
 		classified.HideRead = req.HideRead
+		classified.HideVisited = req.HideVisited
 		result = append(result, classified)
 	}
 
@@ -163,6 +166,7 @@ func (r *RepositoryAdapter) GetClassifiedItemsCount(ctx context.Context, req dom
 		ShowLikedOnly: req.ShowLikedOnly,
 		HideRead:      req.HideRead,
 		HideVoted:     req.HideVoted,
+		HideVisited:   req.HideVisited,
 	}
 
 	return r.classificationRepo.GetClassifiedItemsCount(ctx, filter)
@@ -180,6 +184,16 @@ func (r *RepositoryAdapter) UpdateItemFeedback(ctx context.Context, itemID int64
 // MarkItemRead marks an item as read or unread
 func (r *RepositoryAdapter) MarkItemRead(ctx context.Context, itemID int64, read bool) error {
 	return r.classificationRepo.MarkItemRead(ctx, itemID, read)
+}
+
+// MarkItemVisited marks an item as visited or unvisited.
+func (r *RepositoryAdapter) MarkItemVisited(ctx context.Context, itemID int64, visited bool) error {
+	if repo, ok := r.classificationRepo.(interface {
+		MarkItemVisited(ctx context.Context, itemID int64, visited bool) error
+	}); ok {
+		return repo.MarkItemVisited(ctx, itemID, visited)
+	}
+	return fmt.Errorf("visited tracking is not supported by the configured repository")
 }
 
 // MarkAllRead marks every unread classified item matching the filter as read
@@ -210,11 +224,11 @@ func (r *RepositoryAdapter) GetTopicsFiltered(ctx context.Context, minScore floa
 }
 
 // GetTopicsFilteredWithFilter returns topics from visible items with score >= minScore.
-func (r *RepositoryAdapter) GetTopicsFilteredWithFilter(ctx context.Context, minScore float64, hideRead, hideVoted bool) ([]string, error) {
+func (r *RepositoryAdapter) GetTopicsFilteredWithFilter(ctx context.Context, minScore float64, hideRead, hideVoted, hideVisited bool) ([]string, error) {
 	if repo, ok := r.classificationRepo.(interface {
-		GetTopicsFilteredWithFilter(ctx context.Context, minScore float64, hideRead, hideVoted bool) ([]string, error)
+		GetTopicsFilteredWithFilter(ctx context.Context, minScore float64, hideRead, hideVoted, hideVisited bool) ([]string, error)
 	}); ok {
-		return repo.GetTopicsFilteredWithFilter(ctx, minScore, hideRead, hideVoted)
+		return repo.GetTopicsFilteredWithFilter(ctx, minScore, hideRead, hideVoted, hideVisited)
 	}
 	return r.classificationRepo.GetTopicsFiltered(ctx, minScore)
 }
@@ -279,11 +293,11 @@ func (r *RepositoryAdapter) GetActiveFeedNames(ctx context.Context, minScore flo
 }
 
 // GetActiveFeedNamesWithFilter returns feed names for visible classified articles.
-func (r *RepositoryAdapter) GetActiveFeedNamesWithFilter(ctx context.Context, minScore float64, hideRead, hideVoted bool) ([]string, error) {
+func (r *RepositoryAdapter) GetActiveFeedNamesWithFilter(ctx context.Context, minScore float64, hideRead, hideVoted, hideVisited bool) ([]string, error) {
 	if repo, ok := r.feedRepo.(interface {
-		GetActiveFeedNamesWithFilter(ctx context.Context, minScore float64, hideRead, hideVoted bool) ([]string, error)
+		GetActiveFeedNamesWithFilter(ctx context.Context, minScore float64, hideRead, hideVoted, hideVisited bool) ([]string, error)
 	}); ok {
-		return repo.GetActiveFeedNamesWithFilter(ctx, minScore, hideRead, hideVoted)
+		return repo.GetActiveFeedNamesWithFilter(ctx, minScore, hideRead, hideVoted, hideVisited)
 	}
 	return r.feedRepo.GetActiveFeedNames(ctx, minScore)
 }
@@ -316,6 +330,7 @@ func (r *RepositoryAdapter) SearchItems(ctx context.Context, searchQuery string,
 		ShowLikedOnly: req.ShowLikedOnly,
 		HideRead:      req.HideRead,
 		HideVoted:     req.HideVoted,
+		HideVisited:   req.HideVisited,
 	}
 
 	// get items from repository
@@ -330,6 +345,7 @@ func (r *RepositoryAdapter) SearchItems(ctx context.Context, searchQuery string,
 		classified := *item
 		classified.FeedName = getFeedDisplayName(item.FeedName, item.FeedURL)
 		classified.HideRead = req.HideRead
+		classified.HideVisited = req.HideVisited
 		result = append(result, classified)
 	}
 
@@ -347,6 +363,7 @@ func (r *RepositoryAdapter) GetSearchItemsCount(ctx context.Context, searchQuery
 		ShowLikedOnly: req.ShowLikedOnly,
 		HideRead:      req.HideRead,
 		HideVoted:     req.HideVoted,
+		HideVisited:   req.HideVisited,
 	}
 
 	return r.classificationRepo.GetSearchItemsCount(ctx, searchQuery, filter)

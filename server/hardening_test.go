@@ -89,11 +89,13 @@ func TestServer_ArticlesAndSearchPassVisibilityFlags(t *testing.T) {
 		GetActiveFeedNamesFunc:      func(_ context.Context, _ float64) ([]string, error) { return nil, nil },
 	}
 	srv := testServer(t, hardeningConfig(true, true), database, &mocks.SchedulerMock{})
+	srv.setHideVisitedEnabled(true)
 	w := httptest.NewRecorder()
 	srv.articlesHandler(w, httptest.NewRequest(http.MethodGet, "/articles", http.NoBody))
 	require.Equal(t, http.StatusOK, w.Code)
 	assert.True(t, articleReq.HideRead)
 	assert.True(t, articleReq.HideVoted)
+	assert.True(t, articleReq.HideVisited)
 
 	var searchReq domain.ArticlesRequest
 	database.SearchItemsFunc = func(_ context.Context, _ string, req domain.ArticlesRequest) ([]domain.ClassifiedItem, error) {
@@ -110,25 +112,28 @@ func TestServer_ArticlesAndSearchPassVisibilityFlags(t *testing.T) {
 	require.Equal(t, http.StatusOK, w.Code)
 	assert.True(t, searchReq.HideRead)
 	assert.True(t, searchReq.HideVoted)
+	assert.True(t, searchReq.HideVisited)
 }
 
 type filterAwareDB struct {
 	*mocks.DatabaseMock
-	topicMinScore float64
-	topicHideRead bool
-	topicHideVote bool
-	feedMinScore  float64
-	feedHideRead  bool
-	feedHideVote  bool
+	topicMinScore  float64
+	topicHideRead  bool
+	topicHideVote  bool
+	feedMinScore   float64
+	feedHideRead   bool
+	feedHideVote   bool
+	topicHideVisit bool
+	feedHideVisit  bool
 }
 
-func (f *filterAwareDB) GetTopicsFilteredWithFilter(_ context.Context, minScore float64, hideRead, hideVoted bool) ([]string, error) {
-	f.topicMinScore, f.topicHideRead, f.topicHideVote = minScore, hideRead, hideVoted
+func (f *filterAwareDB) GetTopicsFilteredWithFilter(_ context.Context, minScore float64, hideRead, hideVoted, hideVisited bool) ([]string, error) {
+	f.topicMinScore, f.topicHideRead, f.topicHideVote, f.topicHideVisit = minScore, hideRead, hideVoted, hideVisited
 	return nil, nil
 }
 
-func (f *filterAwareDB) GetActiveFeedNamesWithFilter(_ context.Context, minScore float64, hideRead, hideVoted bool) ([]string, error) {
-	f.feedMinScore, f.feedHideRead, f.feedHideVote = minScore, hideRead, hideVoted
+func (f *filterAwareDB) GetActiveFeedNamesWithFilter(_ context.Context, minScore float64, hideRead, hideVoted, hideVisited bool) ([]string, error) {
+	f.feedMinScore, f.feedHideRead, f.feedHideVote, f.feedHideVisit = minScore, hideRead, hideVoted, hideVisited
 	return nil, nil
 }
 
@@ -140,14 +145,17 @@ func TestServer_DropdownsUseVisibilityFilters(t *testing.T) {
 		GetClassifiedItemsCountFunc: func(_ context.Context, _ domain.ArticlesRequest) (int, error) { return 0, nil },
 	}}
 	srv := testServer(t, hardeningConfig(true, true), db, &mocks.SchedulerMock{})
+	srv.setHideVisitedEnabled(true)
 	w := httptest.NewRecorder()
 	srv.articlesHandler(w, httptest.NewRequest(http.MethodGet, "/articles?score=5", http.NoBody))
 	require.Equal(t, http.StatusOK, w.Code)
 	assert.Equal(t, 5.0, db.topicMinScore)
 	assert.True(t, db.topicHideRead)
 	assert.True(t, db.topicHideVote)
+	assert.True(t, db.topicHideVisit)
 	assert.True(t, db.feedHideRead)
 	assert.True(t, db.feedHideVote)
+	assert.True(t, db.feedHideVisit)
 }
 
 func TestServer_RSSHandlerPassesVisibilityFlags(t *testing.T) {

@@ -1,21 +1,23 @@
-# Hide Read and Hide Voted Modes
+# Hide Read, Hide Voted and Hide Visited Modes
 
-Newscope can hide articles that have already been read or voted on. Both filters are opt-in, independent, and only affect display — the articles stay in the SQLite database.
+Newscope can hide articles that have already been read, voted on, or visited (clicked). All filters are opt-in, independent, and only affect display — the articles stay in the SQLite database.
 
 ## Configuration
 
 ```yaml
 server:
-  hide_read: true    # hide read articles and show Mark All Read control
-  hide_voted: true   # hide liked/disliked articles
+  hide_read: true      # hide articles after they are marked/recorded read
+  hide_voted: true     # hide liked/disliked articles
+  hide_visited: true   # hide articles after their title/Show Content is clicked
 ```
 
-Both options default to `false`. They can also be toggled at runtime in **Settings → Preferences → Article Visibility**; changes apply immediately and are persisted in the `settings` table (`hide_read` / `hide_voted`). A value saved there takes precedence over `config.yml`; when no saved value exists, the config file default is used. Editing `config.yml` alone still requires a restart.
+All three options default to `false`. They can also be toggled at runtime in **Settings → Preferences → Article Visibility**; changes apply immediately and are persisted in the `settings` table (`hide_read` / `hide_voted` / `hide_visited`). A value saved there takes precedence over `config.yml`; when no saved value exists, the config file default is used. Editing `config.yml` alone still requires a restart.
 
 | Option | Default | What it does |
 | :-- | :-- | :-- |
 | `server.hide_read` | `false` | Records read state, hides read articles from lists/search/RSS, and renders the Mark All Read button; the per-article Mark Read button is always shown |
 | `server.hide_voted` | `false` | Hides articles with `like` or `dislike` feedback from lists/search/RSS |
+| `server.hide_visited` | `false` | Records clicks on the article title link or **Show Content** in `items.visited_at` and hides visited articles from lists/search/RSS |
 
 ## What counts as read
 
@@ -25,6 +27,8 @@ An article is marked read when:
 - its in-app **Show Content** button is used;
 - its **Mark Read** button is clicked;
 - it is included in a **Mark All Read** action.
+
+An article is marked **visited** separately when its title link is opened or its **Show Content** button is used. Clicking **Mark Read** or using **Mark All Read** records read state but does not mark the article visited.
 
 The read state is stored in `items.read_at` as a UTC timestamp. Marking it unread again sets `read_at` to `NULL`. Read state is recorded even while `server.hide_read` is `false`; enabling the option later hides articles that were already opened. The classic RSS feed endpoints do not mark articles read — they only exclude articles read through the UI/API when the option is enabled.
 
@@ -37,6 +41,10 @@ The **Settings → Preferences** tab includes an **Article Visibility** section 
 ### Mark Read
 
 Each article card (expanded and condensed views) always includes a **Mark Read** button, regardless of `server.hide_read`. Clicking it calls `POST /api/v1/articles/{id}/read` through HTMX. When `server.hide_read` is enabled, the handler returns an empty `200` response so HTMX removes the card from the current list; when it is disabled the card stays in place and refreshes with a read marker. With `server.hide_read` enabled the card is also removed immediately when the title link or **Show Content** is clicked.
+
+### Hide Visited
+
+When `server.hide_visited: true`, articles with a non-null `items.visited_at` are excluded from lists, search, dropdown counts and RSS, and clicking a title link or **Show Content** removes the card immediately. When it is disabled, clicking still records the visit but leaves the card visible. Read and visited state are independent: `hide_read` can hide manually marked/read or clicked articles, while `hide_visited` hides only articles that were actually opened.
 
 ### Mark All Read
 
@@ -58,6 +66,8 @@ When enabled, the options apply to:
 
 `hide_read` excludes rows where `read_at IS NOT NULL`.
 
+`hide_visited` excludes rows where `visited_at IS NOT NULL`.
+
 `hide_voted` excludes rows where `user_feedback` is `'like'` or `'dislike'`, unless `ShowLikedOnly` (the **★ Liked** filter) is active.
 
 ## API
@@ -68,6 +78,12 @@ curl -X POST http://localhost:8080/api/v1/articles/42/read
 
 # mark it unread again
 curl -X DELETE http://localhost:8080/api/v1/articles/42/read
+
+# mark visited (records that the article was clicked)
+curl -X POST http://localhost:8080/api/v1/articles/42/visit
+
+# clear visited state
+curl -X DELETE http://localhost:8080/api/v1/articles/42/visit
 
 # mark all unread articles matching filters as read
 curl -X POST http://localhost:8080/api/v1/articles/read-all \
@@ -84,6 +100,6 @@ For `POST /api/v1/articles/read-all`, all filter fields are optional:
 
 ## Database
 
-`items` gains a nullable `read_at DATETIME` column and an `idx_items_read_at` index. Existing databases are migrated automatically on startup in a single immediate schema transaction (`ALTER TABLE items ADD COLUMN read_at DATETIME`), so concurrent startups can safely run the migration. Vote state reuses the existing `items.user_feedback` / `feedback_at` columns. Read-state-only updates skip the FTS reindex and `updated_at` timestamp triggers.
+`items` gains nullable `read_at DATETIME` and `visited_at DATETIME` columns with indexes `idx_items_read_at` and `idx_items_visited_at`. Existing databases are migrated automatically on startup in a single immediate schema transaction (`ALTER TABLE items ADD COLUMN ...`), so concurrent startups can safely run the migration. Vote state reuses the existing `items.user_feedback` / `feedback_at` columns. Read- or visited-state-only updates skip the FTS reindex and `updated_at` timestamp triggers.
 
 Disabling an option (in Settings → Preferences or via `config.yml` + restart) exposes the stored items again; nothing is deleted. Normal cleanup rules still apply (low-score articles older than `schedule.cleanup_age` can be removed, while articles with user feedback are preserved).

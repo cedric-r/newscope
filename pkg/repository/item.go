@@ -57,6 +57,9 @@ type itemSQL struct {
 	// read state
 	ReadAt *time.Time `db:"read_at"`
 
+	// visited state
+	VisitedAt *time.Time `db:"visited_at"`
+
 	// metadata
 	CreatedAt time.Time `db:"created_at"`
 	UpdatedAt time.Time `db:"updated_at"`
@@ -399,5 +402,6 @@ func (r *ItemRepository) toDomainItem(sqlItem *itemSQL) *domain.Item {
 		CreatedAt:   sqlItem.CreatedAt,
 		UpdatedAt:   sqlItem.UpdatedAt,
 		ReadAt:      sqlItem.ReadAt,
+		VisitedAt:   sqlItem.VisitedAt,
 	}
 }

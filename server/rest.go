@@ -63,6 +63,58 @@ func (s *Server) setReadStatus(w http.ResponseWriter, r *http.Request, read bool
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// markVisitedHandler marks an article as visited.
+func (s *Server) markVisitedHandler(w http.ResponseWriter, r *http.Request) {
+	s.setVisitedStatus(w, r, true)
+}
+
+// unmarkVisitedHandler marks an article as unvisited.
+func (s *Server) unmarkVisitedHandler(w http.ResponseWriter, r *http.Request) {
+	s.setVisitedStatus(w, r, false)
+}
+
+type itemVisitedMarker interface {
+	MarkItemVisited(ctx context.Context, itemID int64, visited bool) error
+}
+
+func (s *Server) setVisitedStatus(w http.ResponseWriter, r *http.Request, visited bool) {
+	idStr := r.PathValue("id")
+	id, err := strconv.ParseInt(idStr, 10, 64)
+	if err != nil {
+		s.respondWithError(w, http.StatusBadRequest, "Invalid article ID", err)
+		return
+	}
+
+	marker, ok := s.db.(itemVisitedMarker)
+	if !ok {
+		s.respondWithError(w, http.StatusInternalServerError, "Visited tracking is not supported", nil)
+		return
+	}
+	if err := marker.MarkItemVisited(r.Context(), id, visited); err != nil {
+		if errors.Is(err, repository.ErrItemNotFound) {
+			s.respondWithError(w, http.StatusNotFound, "Article not found", err)
+			return
+		}
+		s.respondWithError(w, http.StatusInternalServerError, "Failed to update visited status", err)
+		return
+	}
+
+	if r.Header.Get("HX-Request") == "true" {
+		if s.hideVisitedEnabled() {
+			w.WriteHeader(http.StatusOK)
+			return
+		}
+		if article, err := s.db.GetClassifiedItem(r.Context(), id); err == nil {
+			s.renderArticleCard(w, article)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+
+	w.WriteHeader(http.StatusNoContent)
+}
+
 // markAllReadHandler marks all unread articles matching the posted filters as read.
 func (s *Server) markAllReadHandler(w http.ResponseWriter, r *http.Request) {
 	if err := r.ParseForm(); err != nil {
@@ -83,6 +135,7 @@ func (s *Server) markAllReadHandler(w http.ResponseWriter, r *http.Request) {
 		ShowLikedOnly: r.FormValue("liked") == "true" || r.FormValue("liked") == "on",
 		HideRead:      s.hideReadEnabled(),
 		HideVoted:     s.hideVotedEnabled(),
+		HideVisited:   s.hideVisitedEnabled(),
 	}
 
 	count, err := s.db.MarkAllRead(r.Context(), filter)

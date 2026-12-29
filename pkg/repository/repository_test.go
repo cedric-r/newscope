@@ -271,6 +271,7 @@ func TestInitSchema_AddsReadAtToExistingDatabase(t *testing.T) {
 	schema, err := schemaFS.ReadFile("schema.sql")
 	require.NoError(t, err)
 	oldSchema := strings.Replace(string(schema), "    read_at DATETIME,\n", "", 1)
+	oldSchema = strings.Replace(oldSchema, "\n    -- Visited state (used by the optional hide-visited feature)\n    visited_at DATETIME,\n", "\n", 1)
 	require.NotEqual(t, string(schema), oldSchema)
 
 	db, err := sql.Open("sqlite", dsn)
@@ -285,6 +286,9 @@ func TestInitSchema_AddsReadAtToExistingDatabase(t *testing.T) {
 
 	var count int
 	err = repos.DB.Get(&count, "SELECT COUNT(*) FROM pragma_table_info('items') WHERE name = 'read_at'")
+	require.NoError(t, err)
+	assert.Equal(t, 1, count)
+	err = repos.DB.Get(&count, "SELECT COUNT(*) FROM pragma_table_info('items') WHERE name = 'visited_at'")
 	require.NoError(t, err)
 	assert.Equal(t, 1, count)
 }

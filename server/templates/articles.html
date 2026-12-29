@@ -91,7 +91,7 @@
     </div>
 </div>
 
-<div id="articles-with-pagination" data-hide-read="{{.HideRead}}">
+<div id="articles-with-pagination" data-hide-read="{{.HideRead}}" data-hide-visited="{{.HideVisited}}">
     <div id="articles-container" class="view-expanded">
         <div id="articles-list">
             {{range .Articles}}
@@ -248,9 +248,9 @@ document.addEventListener('htmx:beforeRequest', function(event) {
 });
 
 
-// Mark an article as read when its title link is opened (or its content is shown in-app).
-// When server.hide_read is enabled, the card is removed immediately from the current list
-// and restored if the request fails.
+// Record read + visited when a title link is opened (or Show Content is shown in-app).
+// When hide_read or hide_visited is enabled, remove the card from the current list,
+// restoring it if either request fails.
 document.addEventListener('click', function(event) {
     const card = event.target.closest('.article-card');
     if (!card) return;
@@ -262,17 +262,20 @@ document.addEventListener('click', function(event) {
     if (!titleLink && !contentButton) return;
 
     const list = document.getElementById('articles-with-pagination');
+    const hideRead = list && list.dataset.hideRead === 'true';
+    const hideVisited = list && list.dataset.hideVisited === 'true';
     let placeholder = null;
-    if (list && list.dataset.hideRead === 'true' && card.parentNode) {
+    if ((hideRead || hideVisited) && card.parentNode) {
         placeholder = document.createComment('article');
         card.parentNode.replaceChild(placeholder, card);
     }
 
-    fetch('/api/v1/articles/' + encodeURIComponent(articleID) + '/read', {
-        method: 'POST',
-        keepalive: true
-    }).then(function(resp) {
-        if (!resp.ok) throw new Error('read status failed');
+    const baseURL = '/api/v1/articles/' + encodeURIComponent(articleID);
+    Promise.all([
+        fetch(baseURL + '/read', {method: 'POST', keepalive: true}),
+        fetch(baseURL + '/visit', {method: 'POST', keepalive: true})
+    ]).then(function(responses) {
+        if (!responses[0].ok || !responses[1].ok) throw new Error('status update failed');
     }).catch(function() {
         if (placeholder && placeholder.parentNode) {
             placeholder.parentNode.replaceChild(card, placeholder);

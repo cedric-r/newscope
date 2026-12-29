@@ -144,6 +144,21 @@ func initSchema(ctx context.Context, db *sqlx.DB) error {
 		return fmt.Errorf("create read_at index: %w", err)
 	}
 
+	// migrate existing databases: add visited_at to items if it is missing
+	var visitedColumnCount int
+	if err := conn.GetContext(ctx, &visitedColumnCount,
+		"SELECT COUNT(*) FROM pragma_table_info('items') WHERE name = 'visited_at'"); err != nil {
+		return fmt.Errorf("check items.visited_at column: %w", err)
+	}
+	if visitedColumnCount == 0 {
+		if _, err := conn.ExecContext(ctx, "ALTER TABLE items ADD COLUMN visited_at DATETIME"); err != nil {
+			return fmt.Errorf("add items.visited_at column: %w", err)
+		}
+	}
+	if _, err := conn.ExecContext(ctx, "CREATE INDEX IF NOT EXISTS idx_items_visited_at ON items(visited_at)"); err != nil {
+		return fmt.Errorf("create visited_at index: %w", err)
+	}
+
 	if _, err := conn.ExecContext(ctx, "COMMIT"); err != nil {
 		return fmt.Errorf("commit schema transaction: %w", err)
 	}

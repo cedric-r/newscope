@@ -115,6 +115,11 @@
               "type": "boolean",
               "description": "Hide articles from lists and feeds after they are voted on",
               "default": false
+            },
+            "hide_visited": {
+              "type": "boolean",
+              "description": "Hide articles from lists and feeds after they have been visited",
+              "default": false
             }
           },
           "additionalProperties": false,
@@ -125,7 +130,8 @@
             "page_size",
             "base_url",
             "hide_read",
-            "hide_voted"
+            "hide_voted",
+            "hide_visited"
           ],
           "description": "Server configuration"
         },

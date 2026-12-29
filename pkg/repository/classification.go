@@ -55,6 +55,9 @@ type itemWithFeedSQL struct {
 	// read state
 	ReadAt *time.Time `db:"read_at"`
 
+	// visited state
+	VisitedAt *time.Time `db:"visited_at"`
+
 	// metadata
 	CreatedAt time.Time `db:"created_at"`
 	UpdatedAt time.Time `db:"updated_at"`
@@ -116,6 +119,9 @@ func (r *ClassificationRepository) GetClassifiedItems(ctx context.Context, filte
 
 	if filter.HideRead {
 		query += ` AND i.read_at IS NULL`
+	}
+	if filter.HideVisited {
+		query += ` AND i.visited_at IS NULL`
 	}
 	if filter.HideVoted && !filter.ShowLikedOnly {
 		query += ` AND (i.user_feedback IS NULL OR i.user_feedback NOT IN ('like', 'dislike'))`
@@ -203,11 +209,11 @@ func (r *ClassificationRepository) GetTopics(ctx context.Context) ([]string, err
 
 // GetTopicsFiltered returns unique topics from items with score >= minScore
 func (r *ClassificationRepository) GetTopicsFiltered(ctx context.Context, minScore float64) ([]string, error) {
-	return r.GetTopicsFilteredWithFilter(ctx, minScore, false, false)
+	return r.GetTopicsFilteredWithFilter(ctx, minScore, false, false, false)
 }
 
 // GetTopicsFilteredWithFilter returns unique topics from visible items with score >= minScore.
-func (r *ClassificationRepository) GetTopicsFilteredWithFilter(ctx context.Context, minScore float64, hideRead, hideVoted bool) ([]string, error) {
+func (r *ClassificationRepository) GetTopicsFilteredWithFilter(ctx context.Context, minScore float64, hideRead, hideVoted, hideVisited bool) ([]string, error) {
 	query := `
 		WITH filtered_items AS (
 			SELECT topics
@@ -218,6 +224,9 @@ func (r *ClassificationRepository) GetTopicsFilteredWithFilter(ctx context.Conte
 
 	if hideRead {
 		query += ` AND read_at IS NULL`
+	}
+	if hideVisited {
+		query += ` AND visited_at IS NULL`
 	}
 	if hideVoted {
 		query += ` AND (user_feedback IS NULL OR user_feedback NOT IN ('like', 'dislike'))`
@@ -353,6 +362,30 @@ func (r *ClassificationRepository) MarkItemRead(ctx context.Context, itemID int6
 	return nil
 }
 
+// MarkItemVisited marks an item as visited or unvisited.
+func (r *ClassificationRepository) MarkItemVisited(ctx context.Context, itemID int64, visited bool) error {
+	var (
+		res sql.Result
+		err error
+	)
+	if visited {
+		res, err = r.db.ExecContext(ctx, "UPDATE items SET visited_at = COALESCE(visited_at, datetime('now')) WHERE id = ?", itemID)
+	} else {
+		res, err = r.db.ExecContext(ctx, "UPDATE items SET visited_at = NULL WHERE id = ?", itemID)
+	}
+	if err != nil {
+		return fmt.Errorf("mark item visited: %w", err)
+	}
+	affected, err := res.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("mark item visited rows affected: %w", err)
+	}
+	if affected == 0 {
+		return fmt.Errorf("%w: item %d", ErrItemNotFound, itemID)
+	}
+	return nil
+}
+
 // MarkAllRead marks every unread classified item matching the filter as read.
 // It returns the number of items updated.
 func (r *ClassificationRepository) MarkAllRead(ctx context.Context, filter *domain.ItemFilter) (int64, error) {
@@ -368,6 +401,10 @@ func (r *ClassificationRepository) MarkAllRead(ctx context.Context, filter *doma
 			AND i.read_at IS NULL
 			AND i.relevance_score >= ?`
 	args := []any{filter.MinScore}
+
+	if filter.HideVisited {
+		query += ` AND i.visited_at IS NULL`
+	}
 
 	if filter.Topic != "" {
 		query += ` AND EXISTS (
@@ -525,6 +562,7 @@ func (r *ClassificationRepository) toDomainClassifiedItem(sqlItem *itemWithFeedS
 			CreatedAt:   sqlItem.CreatedAt,
 			UpdatedAt:   sqlItem.UpdatedAt,
 			ReadAt:      sqlItem.ReadAt,
+			VisitedAt:   sqlItem.VisitedAt,
 		},
 		FeedName: sqlItem.FeedTitle,
 		FeedURL:  sqlItem.FeedURL,
@@ -575,6 +613,9 @@ func (r *ClassificationRepository) GetClassifiedItemsCount(ctx context.Context, 
 
 	if filter.HideRead {
 		query += ` AND i.read_at IS NULL`
+	}
+	if filter.HideVisited {
+		query += ` AND i.visited_at IS NULL`
 	}
 	if filter.HideVoted && !filter.ShowLikedOnly {
 		query += ` AND (i.user_feedback IS NULL OR i.user_feedback NOT IN ('like', 'dislike'))`
@@ -652,9 +693,12 @@ func (r *ClassificationRepository) buildSearchWhereClause(searchQuery string, fi
 		args = []any{sanitizedQuery}
 	}
 
-	// hide read items when configured
+	// hide read/visited items when configured
 	if filter.HideRead {
 		whereClause += ` AND i.read_at IS NULL`
+	}
+	if filter.HideVisited {
+		whereClause += ` AND i.visited_at IS NULL`
 	}
 	if filter.HideVoted && !filter.ShowLikedOnly {
 		whereClause += ` AND (i.user_feedback IS NULL OR i.user_feedback NOT IN ('like', 'dislike'))`

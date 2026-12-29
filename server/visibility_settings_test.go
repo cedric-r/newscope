@@ -26,14 +26,14 @@ func TestServer_VisibilityToggleHandlers(t *testing.T) {
 	srv := testServer(t, hardeningConfig(false, false), database, &mocks.SchedulerMock{})
 
 	cases := []struct {
-		name       string
-		handler    func(http.ResponseWriter, *http.Request)
-		key        string
-		enabledFn  func() bool
-		checkedBy1 bool
+		name      string
+		handler   func(http.ResponseWriter, *http.Request)
+		key       string
+		enabledFn func() bool
 	}{
 		{name: "hide read", handler: srv.hideReadToggleHandler, key: domain.SettingHideRead, enabledFn: srv.hideReadEnabled},
 		{name: "hide voted", handler: srv.hideVotedToggleHandler, key: domain.SettingHideVoted, enabledFn: srv.hideVotedEnabled},
+		{name: "hide visited", handler: srv.hideVisitedToggleHandler, key: domain.SettingHideVisited, enabledFn: srv.hideVisitedEnabled},
 	}
 	for _, tt := range cases {
 		t.Run(tt.name, func(t *testing.T) {
@@ -74,6 +74,8 @@ func TestServer_LoadVisibilitySettings(t *testing.T) {
 					return "false", nil
 				case domain.SettingHideVoted:
 					return "true", nil
+				case domain.SettingHideVisited:
+					return "true", nil
 				default:
 					return "", nil
 				}
@@ -83,6 +85,7 @@ func TestServer_LoadVisibilitySettings(t *testing.T) {
 		srv.LoadVisibilitySettings(context.Background())
 		assert.False(t, srv.hideReadEnabled())
 		assert.True(t, srv.hideVotedEnabled())
+		assert.True(t, srv.hideVisitedEnabled())
 	})
 
 	t.Run("missing persisted values keep config defaults", func(t *testing.T) {
@@ -104,6 +107,7 @@ func TestServer_SettingsPageIncludesVisibilityToggles(t *testing.T) {
 	srv := testServer(t, hardeningConfig(true, false), database, &mocks.SchedulerMock{})
 	srv.setHideReadEnabled(true)
 	srv.setHideVotedEnabled(false)
+	srv.setHideVisitedEnabled(true)
 	req := httptest.NewRequest(http.MethodGet, "/settings", http.NoBody)
 	w := httptest.NewRecorder()
 	srv.settingsHandler(w, req)
@@ -112,8 +116,10 @@ func TestServer_SettingsPageIncludesVisibilityToggles(t *testing.T) {
 	assert.Contains(t, body, "Article Visibility")
 	assert.Contains(t, body, `hx-post="/api/v1/settings/hide-read"`)
 	assert.Contains(t, body, `hx-post="/api/v1/settings/hide-voted"`)
+	assert.Contains(t, body, `hx-post="/api/v1/settings/hide-visited"`)
 	assert.Contains(t, body, "Hide read articles")
 	assert.Contains(t, body, "Hide voted articles")
+	assert.Contains(t, body, "Hide visited articles")
 	// the read toggle is checked, voted is not
 	readIdx := strings.Index(body, `hx-post="/api/v1/settings/hide-read"`)
 	require.Greater(t, readIdx, 0)
@@ -132,9 +138,80 @@ func TestServer_RuntimeVisibilitySettingsAffectRSS(t *testing.T) {
 	srv := testServer(t, hardeningConfig(false, false), database, &mocks.SchedulerMock{})
 	srv.setHideReadEnabled(true)
 	srv.setHideVotedEnabled(true)
+	srv.setHideVisitedEnabled(true)
 	w := httptest.NewRecorder()
 	srv.rssHandler(w, httptest.NewRequest(http.MethodGet, "/rss", http.NoBody))
 	require.Equal(t, http.StatusOK, w.Code)
 	assert.True(t, got.HideRead)
 	assert.True(t, got.HideVoted)
+	assert.True(t, got.HideVisited)
+}
+
+type visitedAwareDB struct {
+	*mocks.DatabaseMock
+	markedID      int64
+	markedVisited bool
+}
+
+func (v *visitedAwareDB) MarkItemVisited(_ context.Context, itemID int64, visited bool) error {
+	v.markedID, v.markedVisited = itemID, visited
+	return nil
+}
+
+func TestServer_MarkVisitedHandler(t *testing.T) {
+	db := &visitedAwareDB{DatabaseMock: &mocks.DatabaseMock{}}
+	srv := testServer(t, hardeningConfig(false, false), db, &mocks.SchedulerMock{})
+
+	w := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/articles/42/visit", http.NoBody)
+	req.SetPathValue("id", "42")
+	srv.markVisitedHandler(w, req)
+	assert.Equal(t, http.StatusNoContent, w.Code)
+	assert.Equal(t, int64(42), db.markedID)
+	assert.True(t, db.markedVisited)
+
+	// HTMX with hide_visited enabled removes the card with an empty response
+	srv.setHideVisitedEnabled(true)
+	req = httptest.NewRequest(http.MethodPost, "/api/v1/articles/43/visit", http.NoBody)
+	req.SetPathValue("id", "43")
+	req.Header.Set("HX-Request", "true")
+	w = httptest.NewRecorder()
+	srv.markVisitedHandler(w, req)
+	assert.Equal(t, http.StatusOK, w.Code)
+	assert.Empty(t, w.Body.String())
+	assert.Equal(t, int64(43), db.markedID)
+
+	// invalid ID
+	req = httptest.NewRequest(http.MethodPost, "/api/v1/articles/nope/visit", http.NoBody)
+	req.SetPathValue("id", "nope")
+	w = httptest.NewRecorder()
+	srv.markVisitedHandler(w, req)
+	assert.Equal(t, http.StatusBadRequest, w.Code)
+}
+
+func TestServer_VisitedTemplatesAndSettings(t *testing.T) {
+	db := &mocks.DatabaseMock{
+		GetSettingFunc: func(_ context.Context, _ string) (string, error) { return "", nil },
+		GetTopicsFunc:  func(_ context.Context) ([]string, error) { return nil, nil },
+		GetClassifiedItemsWithFiltersFunc: func(_ context.Context, _ domain.ArticlesRequest) ([]domain.ClassifiedItem, error) {
+			return nil, nil
+		},
+		GetClassifiedItemsCountFunc: func(_ context.Context, _ domain.ArticlesRequest) (int, error) { return 0, nil },
+		GetTopicsFilteredFunc:       func(_ context.Context, _ float64) ([]string, error) { return nil, nil },
+		GetActiveFeedNamesFunc:      func(_ context.Context, _ float64) ([]string, error) { return nil, nil },
+	}
+	srv := testServer(t, hardeningConfig(false, false), db, &mocks.SchedulerMock{})
+	srv.setHideVisitedEnabled(true)
+	w := httptest.NewRecorder()
+	srv.settingsHandler(w, httptest.NewRequest(http.MethodGet, "/settings", http.NoBody))
+	require.Equal(t, http.StatusOK, w.Code)
+	assert.Contains(t, w.Body.String(), "Hide Visited Articles")
+	assert.Contains(t, w.Body.String(), `hx-post="/api/v1/settings/hide-visited"`)
+
+	// article page carries the hide-visited data marker used by the click handler
+	req := httptest.NewRequest(http.MethodGet, "/articles", http.NoBody)
+	w = httptest.NewRecorder()
+	srv.articlesHandler(w, req)
+	require.Equal(t, http.StatusOK, w.Code)
+	assert.Contains(t, w.Body.String(), `data-hide-visited="true"`)
 }

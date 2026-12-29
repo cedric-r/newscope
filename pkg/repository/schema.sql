@@ -46,6 +46,9 @@ CREATE TABLE IF NOT EXISTS items (
 
     -- Read state (used by the optional hide-once-read feature)
     read_at DATETIME,
+
+    -- Visited state (used by the optional hide-visited feature)
+    visited_at DATETIME,
     
     -- Metadata
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,

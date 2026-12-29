@@ -70,25 +70,25 @@ func getViewMode(r *http.Request) string {
 }
 
 type filteredTopicProvider interface {
-	GetTopicsFilteredWithFilter(ctx context.Context, minScore float64, hideRead, hideVoted bool) ([]string, error)
+	GetTopicsFilteredWithFilter(ctx context.Context, minScore float64, hideRead, hideVoted, hideVisited bool) ([]string, error)
 }
 
 type filteredFeedProvider interface {
-	GetActiveFeedNamesWithFilter(ctx context.Context, minScore float64, hideRead, hideVoted bool) ([]string, error)
+	GetActiveFeedNamesWithFilter(ctx context.Context, minScore float64, hideRead, hideVoted, hideVisited bool) ([]string, error)
 }
 
 // getTopicsForView returns topics matching the current visibility filters.
-func (s *Server) getTopicsForView(ctx context.Context, minScore float64, hideRead, hideVoted bool) ([]string, error) {
+func (s *Server) getTopicsForView(ctx context.Context, minScore float64, hideRead, hideVoted, hideVisited bool) ([]string, error) {
 	if p, ok := s.db.(filteredTopicProvider); ok {
-		return p.GetTopicsFilteredWithFilter(ctx, minScore, hideRead, hideVoted)
+		return p.GetTopicsFilteredWithFilter(ctx, minScore, hideRead, hideVoted, hideVisited)
 	}
 	return s.db.GetTopicsFiltered(ctx, minScore)
 }
 
 // getFeedsForView returns feed names matching the current visibility filters.
-func (s *Server) getFeedsForView(ctx context.Context, minScore float64, hideRead, hideVoted bool) ([]string, error) {
+func (s *Server) getFeedsForView(ctx context.Context, minScore float64, hideRead, hideVoted, hideVisited bool) ([]string, error) {
 	if p, ok := s.db.(filteredFeedProvider); ok {
-		return p.GetActiveFeedNamesWithFilter(ctx, minScore, hideRead, hideVoted)
+		return p.GetActiveFeedNamesWithFilter(ctx, minScore, hideRead, hideVoted, hideVisited)
 	}
 	return s.db.GetActiveFeedNames(ctx, minScore)
 }
@@ -143,6 +143,7 @@ func (s *Server) articlesHandler(w http.ResponseWriter, r *http.Request) {
 	showLikedOnly := r.URL.Query().Get("liked") == "true" || r.URL.Query().Get("liked") == "on"
 	hideRead := s.hideReadEnabled()
 	hideVoted := s.hideVotedEnabled()
+	hideVisited := s.hideVisitedEnabled()
 
 	// get page parameter
 	page := 1
@@ -164,6 +165,7 @@ func (s *Server) articlesHandler(w http.ResponseWriter, r *http.Request) {
 		ShowLikedOnly: showLikedOnly,
 		HideRead:      hideRead,
 		HideVoted:     hideVoted,
+		HideVisited:   hideVisited,
 	}
 	articles, err := s.db.GetClassifiedItemsWithFilters(ctx, req)
 	if err != nil {
@@ -185,13 +187,13 @@ func (s *Server) articlesHandler(w http.ResponseWriter, r *http.Request) {
 
 	// get topics and feeds matching the current score and visibility filters
 	visibleHideVoted := hideVoted && !showLikedOnly
-	topics, err := s.getTopicsForView(ctx, minScore, hideRead, visibleHideVoted)
+	topics, err := s.getTopicsForView(ctx, minScore, hideRead, visibleHideVoted, hideVisited)
 	if err != nil {
 		log.Printf("[WARN] failed to get topics: %v", err)
 		topics = []string{} // continue with empty topics
 	}
 
-	feeds, err := s.getFeedsForView(ctx, minScore, hideRead, visibleHideVoted)
+	feeds, err := s.getFeedsForView(ctx, minScore, hideRead, visibleHideVoted, hideVisited)
 	if err != nil {
 		log.Printf("[WARN] failed to get feed names: %v", err)
 		feeds = []string{} // continue with empty feeds
@@ -236,6 +238,7 @@ func (s *Server) articlesHandler(w http.ResponseWriter, r *http.Request) {
 		SelectedFeed  string
 		ShowLikedOnly bool
 		HideRead      bool
+		HideVisited   bool
 		// pagination
 		CurrentPage int
 		TotalPages  int
@@ -261,6 +264,7 @@ func (s *Server) articlesHandler(w http.ResponseWriter, r *http.Request) {
 		SelectedFeed:  feedName,
 		ShowLikedOnly: showLikedOnly,
 		HideRead:      hideRead,
+		HideVisited:   hideVisited,
 		// pagination
 		CurrentPage: page,
 		TotalPages:  totalPages,
@@ -405,6 +409,7 @@ func (s *Server) settingsHandler(w http.ResponseWriter, r *http.Request) {
 		Debug           bool
 		HideRead        bool
 		HideVoted       bool
+		HideVisited     bool
 		PreferredTopics []string
 		AvoidedTopics   []string
 		AvailableTopics []string
@@ -418,6 +423,7 @@ func (s *Server) settingsHandler(w http.ResponseWriter, r *http.Request) {
 		Debug:           s.debug,
 		HideRead:        s.hideReadEnabled(),
 		HideVoted:       s.hideVotedEnabled(),
+		HideVisited:     s.hideVisitedEnabled(),
 		PreferredTopics: preferredTopics,
 		AvoidedTopics:   avoidedTopics,
 		AvailableTopics: availableTopics,
@@ -562,6 +568,7 @@ func (s *Server) renderPage(w http.ResponseWriter, templateName string, data any
 // renderArticleCard renders a single article card as HTML
 func (s *Server) renderArticleCard(w http.ResponseWriter, article *domain.ClassifiedItem) {
 	article.HideRead = s.hideReadEnabled()
+	article.HideVisited = s.hideVisitedEnabled()
 	if err := s.templates.ExecuteTemplate(w, "article-card.html", article); err != nil {
 		s.respondWithError(w, http.StatusInternalServerError, "Failed to render article", err)
 		return
@@ -892,6 +899,7 @@ func (s *Server) searchHandler(w http.ResponseWriter, r *http.Request) {
 	showLikedOnly := r.URL.Query().Get("liked") == "true" || r.URL.Query().Get("liked") == "on"
 	hideRead := s.hideReadEnabled()
 	hideVoted := s.hideVotedEnabled()
+	hideVisited := s.hideVisitedEnabled()
 
 	// get page parameter
 	page := 1
@@ -913,6 +921,7 @@ func (s *Server) searchHandler(w http.ResponseWriter, r *http.Request) {
 		ShowLikedOnly: showLikedOnly,
 		HideRead:      hideRead,
 		HideVoted:     hideVoted,
+		HideVisited:   hideVisited,
 	}
 	articles, err := s.db.SearchItems(ctx, searchQuery, req)
 	if err != nil {
@@ -934,13 +943,13 @@ func (s *Server) searchHandler(w http.ResponseWriter, r *http.Request) {
 
 	// get topics and feeds matching the current score and visibility filters
 	visibleHideVoted := hideVoted && !showLikedOnly
-	topics, err := s.getTopicsForView(ctx, minScore, hideRead, visibleHideVoted)
+	topics, err := s.getTopicsForView(ctx, minScore, hideRead, visibleHideVoted, hideVisited)
 	if err != nil {
 		log.Printf("[WARN] failed to get topics: %v", err)
 		topics = []string{} // continue with empty topics
 	}
 
-	feeds, err := s.getFeedsForView(ctx, minScore, hideRead, visibleHideVoted)
+	feeds, err := s.getFeedsForView(ctx, minScore, hideRead, visibleHideVoted, hideVisited)
 	if err != nil {
 		log.Printf("[WARN] failed to get feed names: %v", err)
 		feeds = []string{} // continue with empty feeds
@@ -985,6 +994,7 @@ func (s *Server) searchHandler(w http.ResponseWriter, r *http.Request) {
 		SelectedFeed  string
 		ShowLikedOnly bool
 		HideRead      bool
+		HideVisited   bool
 		// pagination
 		CurrentPage int
 		TotalPages  int
@@ -1010,6 +1020,7 @@ func (s *Server) searchHandler(w http.ResponseWriter, r *http.Request) {
 		SelectedFeed:  feedName,
 		ShowLikedOnly: showLikedOnly,
 		HideRead:      hideRead,
+		HideVisited:   hideVisited,
 		// pagination
 		CurrentPage: page,
 		TotalPages:  totalPages,

@@ -771,7 +771,7 @@ type visibilityClassificationRepo struct {
 	hideVoted bool
 }
 
-func (r *visibilityClassificationRepo) GetTopicsFilteredWithFilter(_ context.Context, minScore float64, hideRead, hideVoted bool) ([]string, error) {
+func (r *visibilityClassificationRepo) GetTopicsFilteredWithFilter(_ context.Context, minScore float64, hideRead, hideVoted, hideVisited bool) ([]string, error) {
 	r.minScore, r.hideRead, r.hideVoted = minScore, hideRead, hideVoted
 	return []string{"filtered-topic"}, nil
 }
@@ -783,7 +783,7 @@ type visibilityFeedRepo struct {
 	hideVoted bool
 }
 
-func (r *visibilityFeedRepo) GetActiveFeedNamesWithFilter(_ context.Context, minScore float64, hideRead, hideVoted bool) ([]string, error) {
+func (r *visibilityFeedRepo) GetActiveFeedNamesWithFilter(_ context.Context, minScore float64, hideRead, hideVoted, hideVisited bool) ([]string, error) {
 	r.minScore, r.hideRead, r.hideVoted = minScore, hideRead, hideVoted
 	return []string{"Filtered Feed"}, nil
 }
@@ -793,14 +793,14 @@ func TestRepositoryAdapter_VisibilityFilteredDropdowns(t *testing.T) {
 	frepo := &visibilityFeedRepo{FeedRepoMock: &mocks.FeedRepoMock{}}
 	adapter := NewRepositoryAdapterWithInterfaces(frepo, &mocks.ItemRepoMock{}, crepo, &mocks.SettingRepoMock{})
 
-	topics, err := adapter.GetTopicsFilteredWithFilter(context.Background(), 5.0, true, true)
+	topics, err := adapter.GetTopicsFilteredWithFilter(context.Background(), 5.0, true, true, false)
 	require.NoError(t, err)
 	assert.Equal(t, []string{"filtered-topic"}, topics)
 	assert.Equal(t, 5.0, crepo.minScore)
 	assert.True(t, crepo.hideRead)
 	assert.True(t, crepo.hideVoted)
 
-	feeds, err := adapter.GetActiveFeedNamesWithFilter(context.Background(), 6.0, true, false)
+	feeds, err := adapter.GetActiveFeedNamesWithFilter(context.Background(), 6.0, true, false, false)
 	require.NoError(t, err)
 	assert.Equal(t, []string{"Filtered Feed"}, feeds)
 	assert.Equal(t, 6.0, frepo.minScore)

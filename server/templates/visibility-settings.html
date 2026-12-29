@@ -27,6 +27,17 @@
             </label>
             <p class="text-muted">Hide liked and disliked articles from lists, search and RSS. The Liked filter still shows liked articles.</p>
         </div>
+        <div class="visibility-option">
+            <label class="toggle-switch">
+                <input type="checkbox" {{if .HideVisited}}checked{{end}}
+                       hx-post="/api/v1/settings/hide-visited"
+                       hx-target="#visibility-settings"
+                       hx-swap="outerHTML">
+                <span class="toggle-slider"></span>
+                <span class="toggle-label">Hide visited articles</span>
+            </label>
+            <p class="text-muted">Hide articles from lists, search and RSS after you click their title link or Show Content. Using Mark Read alone does not count as visited.</p>
+        </div>
     </div>
 </div>
 {{end}}

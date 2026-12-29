@@ -22,6 +22,7 @@ In addition to intelligent feed curation, newscope provides:
 - Full-text search with partial word matching
 - Optional hide-once-read mode (`server.hide_read`, toggleable in Settings): read articles are hidden from lists, search and RSS, with always-available per-article **Mark Read** and page-level **Mark All Read** buttons
 - Optional hide-voted mode (`server.hide_voted`, toggleable in Settings): liked and disliked articles are hidden from lists, search and RSS (the Liked filter still shows liked articles)
+- Optional hide-visited mode (`server.hide_visited`, toggleable in Settings): articles are hidden after their title link or Show Content is clicked
 
 ## Basic Usage
 
@@ -205,6 +206,7 @@ server:
   base_url: "http://localhost:8080"  # Change for production
   hide_read: false                  # Hide read articles and show Mark All Read control
   hide_voted: false                 # Hide liked/disliked articles
+  hide_visited: false               # Hide articles after they are clicked
 
 database:
   dsn: "./var/newscope.db"
@@ -245,9 +247,9 @@ extraction:
 
 With `extraction.enabled: false` articles are classified from the content provided by the feed itself, and the manual "extract content" action on an article reports that extraction is disabled.
 
-### Hide Read and Hide Voted Modes
+### Hide Read, Hide Voted and Hide Visited Modes
 
-Both options default to `false` and are independent:
+All three options default to `false` and are independent:
 
 - `server.hide_read` records when an article is read (opening its title link or showing its content in-app). Each article card always shows a **Mark Read** button; when `server.hide_read` is enabled:
   - read articles are excluded from the article list, search results and generated RSS feeds;
@@ -255,6 +257,7 @@ Both options default to `false` and are independent:
   - the card disappears from the list immediately after it is marked read;
   - when disabled, clicking **Mark Read** records the read state but keeps the card visible with a read marker.
 - `server.hide_voted` hides articles after they receive a like or dislike. The **★ Liked** filter overrides this option, so you can still review liked articles.
+- `server.hide_visited` hides articles after their title link or **Show Content** is clicked. Clicking records `items.visited_at`; using Mark Read or Mark All Read records read state without marking the article visited.
 
 Read and voted items remain in the database (`items.read_at` and `items.user_feedback`); disable the option in **Settings → Preferences → Article Visibility** (or set it back to `false` in `config.yml` and restart) to display them again. Runtime settings toggled in the Settings page are persisted in the database and apply immediately. See [docs/hide-read-and-voted.md](docs/hide-read-and-voted.md) for details, API examples and database notes.
 
@@ -329,7 +332,7 @@ Generate filtered RSS feeds for any RSS reader:
 - `/rss/{topic}` - Topic-specific feed
 - `/rss?min_score=X` - Custom score threshold
 
-When `server.hide_read` or `server.hide_voted` is enabled, read/voted articles are excluded from these feeds too.
+When `server.hide_read`, `server.hide_voted` or `server.hide_visited` is enabled, read/voted/visited articles are excluded from these feeds too.
 
 Examples:
 - `/rss/golang?min_score=7.0` - High-quality Go articles

@@ -23,6 +23,7 @@ type Item struct {
 	CreatedAt   time.Time
 	UpdatedAt   time.Time
 	ReadAt      *time.Time
+	VisitedAt   *time.Time
 }
 
 // ExtractedContent represents extracted article content
@@ -63,6 +64,11 @@ func (i *Item) IsRead() bool {
 	return i.ReadAt != nil
 }
 
+// IsVisited returns true when the item has been clicked/visited.
+func (i *Item) IsVisited() bool {
+	return i.VisitedAt != nil
+}
+
 // ClassifiedItem represents an item with all processing completed
 type ClassifiedItem struct {
 	*Item
@@ -72,6 +78,7 @@ type ClassifiedItem struct {
 	Classification *Classification
 	UserFeedback   *Feedback
 	HideRead       bool
+	HideVisited    bool
 }
 
 // GetRelevanceScore returns the relevance score or 0 if not classified.
@@ -160,6 +167,7 @@ type ItemFilter struct {
 	ShowLikedOnly  bool
 	HideRead       bool
 	HideVoted      bool
+	HideVisited    bool
 }
 
 // ArticlesRequest holds parameters for fetching articles
@@ -173,6 +181,7 @@ type ArticlesRequest struct {
 	ShowLikedOnly bool
 	HideRead      bool
 	HideVoted     bool
+	HideVisited   bool
 }
 
 // PaginatedResponse represents a paginated response with metadata

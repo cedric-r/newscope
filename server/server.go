@@ -65,6 +65,7 @@ type Server struct {
 	visibilityMu sync.RWMutex
 	hideRead     bool
 	hideVoted    bool
+	hideVisited  bool
 }
 
 // Database interface for server operations
@@ -252,11 +253,12 @@ func New(cfg ConfigProvider, database Database, scheduler Scheduler, version str
 		pageTemplates[pageName] = tmpl
 	}
 
-	hideRead, hideVoted := false, false
+	hideRead, hideVoted, hideVisited := false, false, false
 	if cfg != nil {
 		if full := cfg.GetFullConfig(); full != nil {
 			hideRead = full.Server.HideRead
 			hideVoted = full.Server.HideVoted
+			hideVisited = full.Server.HideVisited
 		}
 	}
 
@@ -271,6 +273,7 @@ func New(cfg ConfigProvider, database Database, scheduler Scheduler, version str
 		pageTemplates: pageTemplates,
 		hideRead:      hideRead,
 		hideVoted:     hideVoted,
+		hideVisited:   hideVisited,
 	}
 
 	s.setupMiddleware()
@@ -468,6 +471,8 @@ func (s *Server) setupRoutes() {
 		r.HandleFunc("POST /articles/{id}/read", s.markReadHandler)
 		r.HandleFunc("DELETE /articles/{id}/read", s.unmarkReadHandler)
 		r.HandleFunc("POST /articles/read-all", s.markAllReadHandler)
+		r.HandleFunc("POST /articles/{id}/visit", s.markVisitedHandler)
+		r.HandleFunc("DELETE /articles/{id}/visit", s.unmarkVisitedHandler)
 
 		// feed management
 		r.HandleFunc("POST /feeds", s.createFeedHandler)
@@ -496,6 +501,7 @@ func (s *Server) setupRoutes() {
 		// runtime article visibility settings
 		r.HandleFunc("POST /settings/hide-read", s.hideReadToggleHandler)
 		r.HandleFunc("POST /settings/hide-voted", s.hideVotedToggleHandler)
+		r.HandleFunc("POST /settings/hide-visited", s.hideVisitedToggleHandler)
 	})
 
 	// RSS routes
