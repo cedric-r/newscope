@@ -144,6 +144,9 @@ type DatabaseMock struct {
 	// UpdateItemFeedbackFunc mocks the UpdateItemFeedback method.
 	UpdateItemFeedbackFunc func(ctx context.Context, itemID int64, feedback string) error
 
+	// MarkItemReadFunc mocks the MarkItemRead method.
+	MarkItemReadFunc func(ctx context.Context, itemID int64, read bool) error
+
 	// calls tracks calls to the methods.
 	calls struct {
 		// CreateFeed holds details about calls to the CreateFeed method.
@@ -1075,4 +1078,12 @@ func (mock *DatabaseMock) UpdateItemFeedbackCalls() []struct {
 	calls = mock.calls.UpdateItemFeedback
 	mock.lockUpdateItemFeedback.RUnlock()
 	return calls
+}
+
+// MarkItemRead calls MarkItemReadFunc.
+func (mock *DatabaseMock) MarkItemRead(ctx context.Context, itemID int64, read bool) error {
+	if mock.MarkItemReadFunc == nil {
+		panic("DatabaseMock.MarkItemReadFunc: method is nil but Database.MarkItemRead was just called")
+	}
+	return mock.MarkItemReadFunc(ctx, itemID, read)
 }

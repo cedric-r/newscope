@@ -27,6 +27,7 @@ func TestServer_rssFeedHandler(t *testing.T) {
 					Timeout  time.Duration `yaml:"timeout" json:"timeout" jsonschema:"default=30s,description=HTTP server timeout"`
 					PageSize int           `yaml:"page_size" json:"page_size" jsonschema:"default=50,minimum=1,description=Articles per page for pagination"`
 					BaseURL  string        `yaml:"base_url" json:"base_url" jsonschema:"default=http://localhost:8080,description=Base URL for RSS feeds and external links"`
+					HideRead bool          `yaml:"hide_read" json:"hide_read" jsonschema:"default=false,description=Hide articles from lists and feeds after they have been read"`
 				}{
 					BaseURL: "http://localhost:8080",
 				},
@@ -36,10 +37,10 @@ func TestServer_rssFeedHandler(t *testing.T) {
 
 	now := time.Now()
 	database := &mocks.DatabaseMock{
-		GetClassifiedItemsFunc: func(ctx context.Context, minScore float64, topic string, limit int) ([]domain.ClassifiedItem, error) {
-			assert.InEpsilon(t, 5.0, minScore, 0.001) // default score
-			assert.Equal(t, "technology", topic)
-			assert.Equal(t, 100, limit)
+		GetClassifiedItemsWithFiltersFunc: func(ctx context.Context, req domain.ArticlesRequest) ([]domain.ClassifiedItem, error) {
+			assert.InEpsilon(t, 5.0, req.MinScore, 0.001) // default score
+			assert.Equal(t, "technology", req.Topic)
+			assert.Equal(t, 100, req.Limit)
 
 			return []domain.ClassifiedItem{
 				{
@@ -93,6 +94,7 @@ func TestServer_rssHandler(t *testing.T) {
 					Timeout  time.Duration `yaml:"timeout" json:"timeout" jsonschema:"default=30s,description=HTTP server timeout"`
 					PageSize int           `yaml:"page_size" json:"page_size" jsonschema:"default=50,minimum=1,description=Articles per page for pagination"`
 					BaseURL  string        `yaml:"base_url" json:"base_url" jsonschema:"default=http://localhost:8080,description=Base URL for RSS feeds and external links"`
+					HideRead bool          `yaml:"hide_read" json:"hide_read" jsonschema:"default=false,description=Hide articles from lists and feeds after they have been read"`
 				}{
 					BaseURL: "http://localhost:8080",
 				},
@@ -104,11 +106,11 @@ func TestServer_rssHandler(t *testing.T) {
 	classifiedAt := now
 
 	database := &mocks.DatabaseMock{
-		GetClassifiedItemsFunc: func(ctx context.Context, minScore float64, topic string, limit int) ([]domain.ClassifiedItem, error) {
+		GetClassifiedItemsWithFiltersFunc: func(ctx context.Context, req domain.ArticlesRequest) ([]domain.ClassifiedItem, error) {
 			// verify parameters
-			assert.InEpsilon(t, 7.0, minScore, 0.001)
-			assert.Equal(t, "technology", topic)
-			assert.Equal(t, 100, limit)
+			assert.InEpsilon(t, 7.0, req.MinScore, 0.001)
+			assert.Equal(t, "technology", req.Topic)
+			assert.Equal(t, 100, req.Limit)
 
 			return []domain.ClassifiedItem{
 				{
@@ -203,6 +205,7 @@ func TestServer_RSSHandler_DatabaseError(t *testing.T) {
 					Timeout  time.Duration `yaml:"timeout" json:"timeout" jsonschema:"default=30s,description=HTTP server timeout"`
 					PageSize int           `yaml:"page_size" json:"page_size" jsonschema:"default=50,minimum=1,description=Articles per page for pagination"`
 					BaseURL  string        `yaml:"base_url" json:"base_url" jsonschema:"default=http://localhost:8080,description=Base URL for RSS feeds and external links"`
+					HideRead bool          `yaml:"hide_read" json:"hide_read" jsonschema:"default=false,description=Hide articles from lists and feeds after they have been read"`
 				}{
 					BaseURL: "http://localhost:8080",
 				},
@@ -211,7 +214,7 @@ func TestServer_RSSHandler_DatabaseError(t *testing.T) {
 	}
 
 	database := &mocks.DatabaseMock{
-		GetClassifiedItemsFunc: func(ctx context.Context, minScore float64, topic string, limit int) ([]domain.ClassifiedItem, error) {
+		GetClassifiedItemsWithFiltersFunc: func(ctx context.Context, req domain.ArticlesRequest) ([]domain.ClassifiedItem, error) {
 			return nil, errors.New("database query failed")
 		},
 	}

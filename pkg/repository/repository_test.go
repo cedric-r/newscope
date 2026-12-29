@@ -2,7 +2,10 @@ package repository
 
 import (
 	"context"
+	"database/sql"
 	"fmt"
+	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -258,4 +261,29 @@ func createTestFeed(t *testing.T, repos *Repositories, title string) *domain.Fee
 	require.NotZero(t, feed.ID)
 
 	return feed
+}
+
+func TestInitSchema_AddsReadAtToExistingDatabase(t *testing.T) {
+	dsn := "file:" + filepath.Join(t.TempDir(), "old.db") + "?cache=shared&mode=rwc"
+
+	// simulate an existing database created before the read_at column existed
+	schema, err := schemaFS.ReadFile("schema.sql")
+	require.NoError(t, err)
+	oldSchema := strings.Replace(string(schema), "    read_at DATETIME,\n", "", 1)
+	require.NotEqual(t, string(schema), oldSchema)
+
+	db, err := sql.Open("sqlite", dsn)
+	require.NoError(t, err)
+	_, err = db.Exec(oldSchema)
+	require.NoError(t, err)
+	require.NoError(t, db.Close())
+
+	repos, err := NewRepositories(context.Background(), Config{DSN: dsn, MaxOpenConns: 1, MaxIdleConns: 1})
+	require.NoError(t, err)
+	defer func() { assert.NoError(t, repos.Close()) }()
+
+	var count int
+	err = repos.DB.Get(&count, "SELECT COUNT(*) FROM pragma_table_info('items') WHERE name = 'read_at'")
+	require.NoError(t, err)
+	assert.Equal(t, 1, count)
 }

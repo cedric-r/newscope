@@ -20,6 +20,7 @@ In addition to intelligent feed curation, newscope provides:
 - Modern web UI with multiple view modes
 - Real-time feed updates
 - Full-text search with partial word matching
+- Optional hide-once-read mode: opening an article marks it read and hides it from lists, search and RSS
 
 ## Basic Usage
 
@@ -200,6 +201,7 @@ Create `config.yml`:
 server:
   listen: ":8080"
   base_url: "http://localhost:8080"  # Change for production
+  hide_read: false                  # Set true to mark articles read on open and hide them
 
 database:
   dsn: "./var/newscope.db"
@@ -216,6 +218,11 @@ schedule:
   retry_initial_delay: 100ms        # Initial retry delay (default: 100ms)
   retry_max_delay: 5s               # Maximum retry delay (default: 5s)
   retry_jitter: 0.3                 # Jitter factor 0-1 to avoid thundering herd (default: 0.3)
+
+Read state is recorded when an article's title link is opened (or its content is
+shown in-app). With `server.hide_read: true`, read articles are excluded from
+the article list, search results and generated RSS feeds. Read items stay in
+the database; set the option back to `false` and restart to see them again.
 
 llm:
   endpoint: "https://api.openai.com/v1"

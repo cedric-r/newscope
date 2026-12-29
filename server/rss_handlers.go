@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"strconv"
 
+	"github.com/umputun/newscope/pkg/domain"
 	"github.com/umputun/newscope/pkg/feed"
 )
 
@@ -27,17 +28,23 @@ func (s *Server) rssHandler(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	// get classified items
-	items, err := s.db.GetClassifiedItems(ctx, minScore, topic, defaultRSSLimit)
+	// get base URL from config
+	cfg := s.config.GetFullConfig()
+	baseURL := cfg.Server.BaseURL
+
+	// get classified items (hide read articles when configured)
+	items, err := s.db.GetClassifiedItemsWithFilters(ctx, domain.ArticlesRequest{
+		MinScore: minScore,
+		Topic:    topic,
+		SortBy:   "published",
+		Limit:    defaultRSSLimit,
+		HideRead: cfg.Server.HideRead,
+	})
 	if err != nil {
 		log.Printf("[ERROR] failed to get items for RSS: %v", err)
 		http.Error(w, "Failed to generate RSS feed", http.StatusInternalServerError)
 		return
 	}
-
-	// get base URL from config
-	cfg := s.config.GetFullConfig()
-	baseURL := cfg.Server.BaseURL
 
 	// create feed generator
 	generator := feed.NewGenerator(baseURL)

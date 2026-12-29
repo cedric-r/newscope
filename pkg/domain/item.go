@@ -22,6 +22,7 @@ type Item struct {
 	Published   time.Time
 	CreatedAt   time.Time
 	UpdatedAt   time.Time
+	ReadAt      *time.Time
 }
 
 // ExtractedContent represents extracted article content
@@ -56,6 +57,11 @@ const (
 	FeedbackLike    FeedbackType = "like"
 	FeedbackDislike FeedbackType = "dislike"
 )
+
+// IsRead returns true when the item has been marked as read.
+func (i *Item) IsRead() bool {
+	return i.ReadAt != nil
+}
 
 // ClassifiedItem represents an item with all processing completed
 type ClassifiedItem struct {
@@ -151,6 +157,7 @@ type ItemFilter struct {
 	Offset         int
 	OnlyClassified bool
 	ShowLikedOnly  bool
+	HideRead       bool
 }
 
 // ArticlesRequest holds parameters for fetching articles
@@ -162,6 +169,7 @@ type ArticlesRequest struct {
 	Limit         int
 	Page          int
 	ShowLikedOnly bool
+	HideRead      bool
 }
 
 // PaginatedResponse represents a paginated response with metadata

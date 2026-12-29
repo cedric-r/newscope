@@ -49,6 +49,9 @@ type itemWithFeedSQL struct {
 	UserFeedback string     `db:"user_feedback"`
 	FeedbackAt   *time.Time `db:"feedback_at"`
 
+	// read state
+	ReadAt *time.Time `db:"read_at"`
+
 	// metadata
 	CreatedAt time.Time `db:"created_at"`
 	UpdatedAt time.Time `db:"updated_at"`
@@ -107,6 +110,10 @@ func (r *ClassificationRepository) GetClassifiedItems(ctx context.Context, filte
 		AND i.classified_at IS NOT NULL`
 
 	args := []any{filter.MinScore}
+
+	if filter.HideRead {
+		query += ` AND i.read_at IS NULL`
+	}
 
 	// add topic filter if specified
 	if filter.Topic != "" {
@@ -295,6 +302,30 @@ func (r *ClassificationRepository) UpdateItemFeedback(ctx context.Context, itemI
 	return tx.Commit()
 }
 
+// MarkItemRead marks an item as read or unread.
+func (r *ClassificationRepository) MarkItemRead(ctx context.Context, itemID int64, read bool) error {
+	var (
+		res sql.Result
+		err error
+	)
+	if read {
+		res, err = r.db.ExecContext(ctx, "UPDATE items SET read_at = COALESCE(read_at, datetime('now')) WHERE id = ?", itemID)
+	} else {
+		res, err = r.db.ExecContext(ctx, "UPDATE items SET read_at = NULL WHERE id = ?", itemID)
+	}
+	if err != nil {
+		return fmt.Errorf("mark item read: %w", err)
+	}
+	affected, err := res.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("mark item read rows affected: %w", err)
+	}
+	if affected == 0 {
+		return fmt.Errorf("item %d not found", itemID)
+	}
+	return nil
+}
+
 // GetRecentFeedback retrieves recent user feedback for LLM context
 func (r *ClassificationRepository) GetRecentFeedback(ctx context.Context, feedbackType string, limit int) ([]domain.FeedbackExample, error) {
 	var query string
@@ -419,6 +450,7 @@ func (r *ClassificationRepository) toDomainClassifiedItem(sqlItem *itemWithFeedS
 			Published:   sqlItem.Published,
 			CreatedAt:   sqlItem.CreatedAt,
 			UpdatedAt:   sqlItem.UpdatedAt,
+			ReadAt:      sqlItem.ReadAt,
 		},
 		FeedName: sqlItem.FeedTitle,
 		FeedURL:  sqlItem.FeedURL,
@@ -466,6 +498,10 @@ func (r *ClassificationRepository) GetClassifiedItemsCount(ctx context.Context, 
 		AND i.classified_at IS NOT NULL`
 
 	args := []any{filter.MinScore}
+
+	if filter.HideRead {
+		query += ` AND i.read_at IS NULL`
+	}
 
 	// add topic filter if specified
 	if filter.Topic != "" {
@@ -537,6 +573,11 @@ func (r *ClassificationRepository) buildSearchWhereClause(searchQuery string, fi
 			AND i.classified_at IS NOT NULL`
 
 		args = []any{sanitizedQuery}
+	}
+
+	// hide read items when configured
+	if filter.HideRead {
+		whereClause += ` AND i.read_at IS NULL`
 	}
 
 	// add score filter

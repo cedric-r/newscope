@@ -116,6 +116,7 @@ func (s *Server) articlesHandler(w http.ResponseWriter, r *http.Request) {
 		sortBy = "published" // default sort
 	}
 	showLikedOnly := r.URL.Query().Get("liked") == "true" || r.URL.Query().Get("liked") == "on"
+	hideRead := s.config.GetFullConfig().Server.HideRead
 
 	// get page parameter
 	page := 1
@@ -135,6 +136,7 @@ func (s *Server) articlesHandler(w http.ResponseWriter, r *http.Request) {
 		Limit:         pageSize,
 		Page:          page,
 		ShowLikedOnly: showLikedOnly,
+		HideRead:      hideRead,
 	}
 	articles, err := s.db.GetClassifiedItemsWithFilters(ctx, req)
 	if err != nil {
@@ -206,6 +208,7 @@ func (s *Server) articlesHandler(w http.ResponseWriter, r *http.Request) {
 		SelectedTopic string
 		SelectedFeed  string
 		ShowLikedOnly bool
+		HideRead      bool
 		// pagination
 		CurrentPage int
 		TotalPages  int
@@ -230,6 +233,7 @@ func (s *Server) articlesHandler(w http.ResponseWriter, r *http.Request) {
 		SelectedTopic: topic,
 		SelectedFeed:  feedName,
 		ShowLikedOnly: showLikedOnly,
+		HideRead:      hideRead,
 		// pagination
 		CurrentPage: page,
 		TotalPages:  totalPages,
@@ -839,6 +843,7 @@ func (s *Server) searchHandler(w http.ResponseWriter, r *http.Request) {
 		sortBy = "published" // default to date sort, same as articles page
 	}
 	showLikedOnly := r.URL.Query().Get("liked") == "true" || r.URL.Query().Get("liked") == "on"
+	hideRead := s.config.GetFullConfig().Server.HideRead
 
 	// get page parameter
 	page := 1
@@ -858,6 +863,7 @@ func (s *Server) searchHandler(w http.ResponseWriter, r *http.Request) {
 		Limit:         pageSize,
 		Page:          page,
 		ShowLikedOnly: showLikedOnly,
+		HideRead:      hideRead,
 	}
 	articles, err := s.db.SearchItems(ctx, searchQuery, req)
 	if err != nil {
@@ -929,6 +935,7 @@ func (s *Server) searchHandler(w http.ResponseWriter, r *http.Request) {
 		SelectedTopic string
 		SelectedFeed  string
 		ShowLikedOnly bool
+		HideRead      bool
 		// pagination
 		CurrentPage int
 		TotalPages  int
@@ -953,6 +960,7 @@ func (s *Server) searchHandler(w http.ResponseWriter, r *http.Request) {
 		SelectedTopic: topic,
 		SelectedFeed:  feedName,
 		ShowLikedOnly: showLikedOnly,
+		HideRead:      hideRead,
 		// pagination
 		CurrentPage: page,
 		TotalPages:  totalPages,

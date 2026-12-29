@@ -7,6 +7,7 @@ server:
   timeout: "30s"
   page_size: 50              # Articles per page for pagination
   base_url: "http://localhost:8080"  # Base URL for RSS feeds and external links
+  hide_read: false           # Hide articles from lists, search and RSS after they are marked read
 
 database:
   dsn: "./var/newscope.db"

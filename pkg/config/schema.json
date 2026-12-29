@@ -105,6 +105,11 @@
               "type": "string",
               "description": "Base URL for RSS feeds and external links",
               "default": "http://localhost:8080"
+            },
+            "hide_read": {
+              "type": "boolean",
+              "description": "Hide articles from lists and feeds after they have been read",
+              "default": false
             }
           },
           "additionalProperties": false,
@@ -113,7 +118,8 @@
             "listen",
             "timeout",
             "page_size",
-            "base_url"
+            "base_url",
+            "hide_read"
           ],
           "description": "Server configuration"
         },

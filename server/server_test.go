@@ -117,7 +117,7 @@ func TestServer_CrossOriginProtection(t *testing.T) {
 		GetItemsFunc:    func(_ context.Context, _, _ int) ([]domain.Item, error) { return nil, nil },
 		CreateFeedFunc:  func(_ context.Context, _ *domain.Feed) error { return nil },
 		GetAllFeedsFunc: func(_ context.Context) ([]domain.Feed, error) { return nil, nil },
-		GetClassifiedItemsFunc: func(_ context.Context, _ float64, _ string, _ int) ([]domain.ClassifiedItem, error) {
+		GetClassifiedItemsWithFiltersFunc: func(_ context.Context, _ domain.ArticlesRequest) ([]domain.ClassifiedItem, error) {
 			return nil, nil
 		},
 	}
@@ -272,6 +272,7 @@ func TestServer_GetPageSize(t *testing.T) {
 					Timeout  time.Duration `yaml:"timeout" json:"timeout" jsonschema:"default=30s,description=HTTP server timeout"`
 					PageSize int           `yaml:"page_size" json:"page_size" jsonschema:"default=50,minimum=1,description=Articles per page for pagination"`
 					BaseURL  string        `yaml:"base_url" json:"base_url" jsonschema:"default=http://localhost:8080,description=Base URL for RSS feeds and external links"`
+					HideRead bool          `yaml:"hide_read" json:"hide_read" jsonschema:"default=false,description=Hide articles from lists and feeds after they have been read"`
 				}{
 					PageSize: 25,
 				},

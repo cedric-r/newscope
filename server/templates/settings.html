@@ -172,6 +172,10 @@
                     <label>Base URL</label>
                     <span class="setting-value text-mono">{{.Config.Server.BaseURL}}</span>
                 </div>
+                <div class="setting-item">
+                    <label>Hide Read Articles</label>
+                    <span class="setting-value {{if .Config.Server.HideRead}}text-success{{else}}text-muted{{end}}">{{if .Config.Server.HideRead}}<i class="fas fa-check"></i> Enabled{{else}}<i class="fas fa-times"></i> Disabled{{end}}</span>
+                </div>
             </div>
         </div>
 

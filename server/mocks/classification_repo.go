@@ -84,6 +84,9 @@ type ClassificationRepoMock struct {
 	// UpdateItemFeedbackFunc mocks the UpdateItemFeedback method.
 	UpdateItemFeedbackFunc func(ctx context.Context, itemID int64, feedback *domain.Feedback) error
 
+	// MarkItemReadFunc mocks the MarkItemRead method.
+	MarkItemReadFunc func(ctx context.Context, itemID int64, read bool) error
+
 	// calls tracks calls to the methods.
 	calls struct {
 		// GetClassifiedItem holds details about calls to the GetClassifiedItem method.
@@ -539,4 +542,12 @@ func (mock *ClassificationRepoMock) UpdateItemFeedbackCalls() []struct {
 	calls = mock.calls.UpdateItemFeedback
 	mock.lockUpdateItemFeedback.RUnlock()
 	return calls
+}
+
+// MarkItemRead calls MarkItemReadFunc.
+func (mock *ClassificationRepoMock) MarkItemRead(ctx context.Context, itemID int64, read bool) error {
+	if mock.MarkItemReadFunc == nil {
+		panic("ClassificationRepoMock.MarkItemReadFunc: method is nil but ClassificationRepo.MarkItemRead was just called")
+	}
+	return mock.MarkItemReadFunc(ctx, itemID, read)
 }

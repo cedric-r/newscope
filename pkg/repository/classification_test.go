@@ -1454,3 +1454,65 @@ func TestClassificationRepository_SearchItems(t *testing.T) {
 		})
 	}
 }
+
+func TestClassificationRepository_HideReadAndMarkRead(t *testing.T) {
+	repos, cleanup := setupTestDB(t)
+	defer cleanup()
+
+	ctx := context.Background()
+	feed := createTestFeed(t, repos, "Read Filter Feed")
+
+	items := []domain.Item{
+		{FeedID: feed.ID, GUID: "read-1", Title: "First Readable Article", Link: "https://example.com/read-1", Description: "hidden when read", Published: time.Now().Add(-3 * time.Hour)},
+		{FeedID: feed.ID, GUID: "read-2", Title: "Second Readable Article", Link: "https://example.com/read-2", Description: "still unread", Published: time.Now().Add(-2 * time.Hour)},
+		{FeedID: feed.ID, GUID: "read-3", Title: "Third Readable Article", Link: "https://example.com/read-3", Description: "still unread", Published: time.Now().Add(-1 * time.Hour)},
+	}
+	for i := range items {
+		require.NoError(t, repos.Item.CreateItem(ctx, &items[i]))
+		require.NoError(t, repos.Item.UpdateItemClassification(ctx, items[i].ID, &domain.Classification{
+			GUID: items[i].GUID, Score: 7.5, Explanation: "relevant", Topics: []string{"test"}, Summary: "summary",
+		}))
+	}
+
+	require.NoError(t, repos.Classification.MarkItemRead(ctx, items[0].ID, true))
+
+	readItem, err := repos.Item.GetItem(ctx, items[0].ID)
+	require.NoError(t, err)
+	assert.True(t, readItem.IsRead())
+	assert.NotNil(t, readItem.ReadAt)
+
+	baseFilter := &domain.ItemFilter{MinScore: 0, SortBy: "published", Limit: 10}
+	all, err := repos.Classification.GetClassifiedItems(ctx, baseFilter)
+	require.NoError(t, err)
+	assert.Len(t, all, 3)
+
+	baseFilter.HideRead = true
+	visible, err := repos.Classification.GetClassifiedItems(ctx, baseFilter)
+	require.NoError(t, err)
+	require.Len(t, visible, 2)
+	assert.Equal(t, "read-3", visible[0].GUID)
+	assert.Equal(t, "read-2", visible[1].GUID)
+	assert.Nil(t, visible[0].ReadAt)
+
+	count, err := repos.Classification.GetClassifiedItemsCount(ctx, baseFilter)
+	require.NoError(t, err)
+	assert.Equal(t, 2, count)
+
+	search, err := repos.Classification.SearchItems(ctx, "Readable", baseFilter)
+	require.NoError(t, err)
+	assert.Len(t, search, 2)
+	searchCount, err := repos.Classification.GetSearchItemsCount(ctx, "Readable", baseFilter)
+	require.NoError(t, err)
+	assert.Equal(t, 2, searchCount)
+
+	require.NoError(t, repos.Classification.MarkItemRead(ctx, items[0].ID, false))
+	readItem, err = repos.Item.GetItem(ctx, items[0].ID)
+	require.NoError(t, err)
+	assert.False(t, readItem.IsRead())
+
+	visible, err = repos.Classification.GetClassifiedItems(ctx, baseFilter)
+	require.NoError(t, err)
+	assert.Len(t, visible, 3)
+
+	assert.Error(t, repos.Classification.MarkItemRead(ctx, 999999, true))
+}

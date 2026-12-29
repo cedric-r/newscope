@@ -13,6 +13,32 @@ import (
 	"github.com/umputun/newscope/pkg/domain"
 )
 
+// markReadHandler marks an article as read.
+func (s *Server) markReadHandler(w http.ResponseWriter, r *http.Request) {
+	s.setReadStatus(w, r, true)
+}
+
+// unmarkReadHandler marks an article as unread.
+func (s *Server) unmarkReadHandler(w http.ResponseWriter, r *http.Request) {
+	s.setReadStatus(w, r, false)
+}
+
+func (s *Server) setReadStatus(w http.ResponseWriter, r *http.Request, read bool) {
+	idStr := r.PathValue("id")
+	id, err := strconv.ParseInt(idStr, 10, 64)
+	if err != nil {
+		s.respondWithError(w, http.StatusBadRequest, "Invalid article ID", err)
+		return
+	}
+
+	if err := s.db.MarkItemRead(r.Context(), id, read); err != nil {
+		s.respondWithError(w, http.StatusInternalServerError, "Failed to update read status", err)
+		return
+	}
+
+	w.WriteHeader(http.StatusNoContent)
+}
+
 // statusHandler returns server status
 func (s *Server) statusHandler(w http.ResponseWriter, r *http.Request) {
 	status := map[string]any{

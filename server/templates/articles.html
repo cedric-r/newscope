@@ -84,7 +84,7 @@
     </div>
 </div>
 
-<div id="articles-with-pagination">
+<div id="articles-with-pagination" data-hide-read="{{.HideRead}}">
     <div id="articles-container" class="view-expanded">
         <div id="articles-list">
             {{range .Articles}}
@@ -236,6 +236,32 @@ document.addEventListener('htmx:beforeRequest', function(event) {
         const feedFilter = document.getElementById('feed-filter');
         if (feedFilter && feed) {
             feedFilter.value = feed;
+        }
+    }
+});
+
+
+// Mark an article as read when its title link is opened (or its content is shown in-app).
+// When server.hide_read is enabled, the card is removed immediately from the current list.
+document.addEventListener('click', function(event) {
+    const card = event.target.closest('.article-card');
+    if (!card) return;
+    const articleID = card.dataset.articleId;
+    if (!articleID) return;
+
+    const titleLink = event.target.closest('a.article-title-link');
+    const contentButton = event.target.closest('button.btn-content');
+    if (!titleLink && !contentButton) return;
+
+    fetch('/api/v1/articles/' + encodeURIComponent(articleID) + '/read', {
+        method: 'POST',
+        keepalive: true
+    }).catch(function() {});
+
+    if (titleLink) {
+        const list = document.getElementById('articles-with-pagination');
+        if (list && list.dataset.hideRead === 'true') {
+            card.remove();
         }
     }
 });

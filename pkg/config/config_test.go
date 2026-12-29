@@ -33,6 +33,26 @@ llm:
 
 		assert.Equal(t, ":9090", cfg.Server.Listen)
 		assert.Equal(t, 45*time.Second, cfg.Server.Timeout)
+		assert.False(t, cfg.Server.HideRead)
+	})
+
+	t.Run("hide_read option", func(t *testing.T) {
+		configContent := `
+server:
+  hide_read: true
+
+llm:
+  endpoint: http://localhost:11434/v1
+  api_key: test-api-key
+  model: llama3
+`
+		tmpDir := t.TempDir()
+		configPath := filepath.Join(tmpDir, "hide-read.yml")
+		require.NoError(t, os.WriteFile(configPath, []byte(configContent), 0o644))
+
+		cfg, err := Load(configPath)
+		require.NoError(t, err)
+		assert.True(t, cfg.Server.HideRead)
 	})
 
 	t.Run("defaults", func(t *testing.T) {
@@ -108,6 +128,7 @@ func TestConfig_GetServerConfig(t *testing.T) {
 			Timeout  time.Duration `yaml:"timeout" json:"timeout" jsonschema:"default=30s,description=HTTP server timeout"`
 			PageSize int           `yaml:"page_size" json:"page_size" jsonschema:"default=50,minimum=1,description=Articles per page for pagination"`
 			BaseURL  string        `yaml:"base_url" json:"base_url" jsonschema:"default=http://localhost:8080,description=Base URL for RSS feeds and external links"`
+			HideRead bool          `yaml:"hide_read" json:"hide_read" jsonschema:"default=false,description=Hide articles from lists and feeds after they have been read"`
 		}{
 			Listen:   ":9090",
 			Timeout:  45 * time.Second,
@@ -128,6 +149,7 @@ func TestConfig_GetFullConfig(t *testing.T) {
 			Timeout  time.Duration `yaml:"timeout" json:"timeout" jsonschema:"default=30s,description=HTTP server timeout"`
 			PageSize int           `yaml:"page_size" json:"page_size" jsonschema:"default=50,minimum=1,description=Articles per page for pagination"`
 			BaseURL  string        `yaml:"base_url" json:"base_url" jsonschema:"default=http://localhost:8080,description=Base URL for RSS feeds and external links"`
+			HideRead bool          `yaml:"hide_read" json:"hide_read" jsonschema:"default=false,description=Hide articles from lists and feeds after they have been read"`
 		}{
 			Listen:   ":9090",
 			Timeout:  45 * time.Second,
@@ -193,6 +215,7 @@ func TestConfig_ValidateEdgeCases(t *testing.T) {
 				Timeout  time.Duration `yaml:"timeout" json:"timeout" jsonschema:"default=30s,description=HTTP server timeout"`
 				PageSize int           `yaml:"page_size" json:"page_size" jsonschema:"default=50,minimum=1,description=Articles per page for pagination"`
 				BaseURL  string        `yaml:"base_url" json:"base_url" jsonschema:"default=http://localhost:8080,description=Base URL for RSS feeds and external links"`
+				HideRead bool          `yaml:"hide_read" json:"hide_read" jsonschema:"default=false,description=Hide articles from lists and feeds after they have been read"`
 			}{
 				Timeout:  time.Second,
 				PageSize: 1,
@@ -217,6 +240,7 @@ func TestConfig_ValidateEdgeCases(t *testing.T) {
 				Timeout  time.Duration `yaml:"timeout" json:"timeout" jsonschema:"default=30s,description=HTTP server timeout"`
 				PageSize int           `yaml:"page_size" json:"page_size" jsonschema:"default=50,minimum=1,description=Articles per page for pagination"`
 				BaseURL  string        `yaml:"base_url" json:"base_url" jsonschema:"default=http://localhost:8080,description=Base URL for RSS feeds and external links"`
+				HideRead bool          `yaml:"hide_read" json:"hide_read" jsonschema:"default=false,description=Hide articles from lists and feeds after they have been read"`
 			}{
 				Timeout:  time.Second,
 				PageSize: 1,
@@ -241,6 +265,7 @@ func TestConfig_ValidateEdgeCases(t *testing.T) {
 				Timeout  time.Duration `yaml:"timeout" json:"timeout" jsonschema:"default=30s,description=HTTP server timeout"`
 				PageSize int           `yaml:"page_size" json:"page_size" jsonschema:"default=50,minimum=1,description=Articles per page for pagination"`
 				BaseURL  string        `yaml:"base_url" json:"base_url" jsonschema:"default=http://localhost:8080,description=Base URL for RSS feeds and external links"`
+				HideRead bool          `yaml:"hide_read" json:"hide_read" jsonschema:"default=false,description=Hide articles from lists and feeds after they have been read"`
 			}{
 				Timeout:  time.Second,
 				PageSize: 1,
@@ -271,6 +296,7 @@ func TestConfig_ValidateEdgeCases(t *testing.T) {
 				Timeout  time.Duration `yaml:"timeout" json:"timeout" jsonschema:"default=30s,description=HTTP server timeout"`
 				PageSize int           `yaml:"page_size" json:"page_size" jsonschema:"default=50,minimum=1,description=Articles per page for pagination"`
 				BaseURL  string        `yaml:"base_url" json:"base_url" jsonschema:"default=http://localhost:8080,description=Base URL for RSS feeds and external links"`
+				HideRead bool          `yaml:"hide_read" json:"hide_read" jsonschema:"default=false,description=Hide articles from lists and feeds after they have been read"`
 			}{
 				Timeout:  time.Second,
 				PageSize: 1,
@@ -299,6 +325,7 @@ func TestConfig_ValidateEdgeCases(t *testing.T) {
 				Timeout  time.Duration `yaml:"timeout" json:"timeout" jsonschema:"default=30s,description=HTTP server timeout"`
 				PageSize int           `yaml:"page_size" json:"page_size" jsonschema:"default=50,minimum=1,description=Articles per page for pagination"`
 				BaseURL  string        `yaml:"base_url" json:"base_url" jsonschema:"default=http://localhost:8080,description=Base URL for RSS feeds and external links"`
+				HideRead bool          `yaml:"hide_read" json:"hide_read" jsonschema:"default=false,description=Hide articles from lists and feeds after they have been read"`
 			}{
 				Timeout:  time.Second,
 				PageSize: 1,
@@ -327,6 +354,7 @@ func TestConfig_ValidateEdgeCases(t *testing.T) {
 				Timeout  time.Duration `yaml:"timeout" json:"timeout" jsonschema:"default=30s,description=HTTP server timeout"`
 				PageSize int           `yaml:"page_size" json:"page_size" jsonschema:"default=50,minimum=1,description=Articles per page for pagination"`
 				BaseURL  string        `yaml:"base_url" json:"base_url" jsonschema:"default=http://localhost:8080,description=Base URL for RSS feeds and external links"`
+				HideRead bool          `yaml:"hide_read" json:"hide_read" jsonschema:"default=false,description=Hide articles from lists and feeds after they have been read"`
 			}{
 				Timeout:  time.Second,
 				PageSize: 1,
@@ -349,6 +377,7 @@ func TestConfig_ValidateEdgeCases(t *testing.T) {
 				Timeout  time.Duration `yaml:"timeout" json:"timeout" jsonschema:"default=30s,description=HTTP server timeout"`
 				PageSize int           `yaml:"page_size" json:"page_size" jsonschema:"default=50,minimum=1,description=Articles per page for pagination"`
 				BaseURL  string        `yaml:"base_url" json:"base_url" jsonschema:"default=http://localhost:8080,description=Base URL for RSS feeds and external links"`
+				HideRead bool          `yaml:"hide_read" json:"hide_read" jsonschema:"default=false,description=Hide articles from lists and feeds after they have been read"`
 			}{
 				Timeout:  999 * time.Millisecond, // less than 1 second
 				PageSize: 1,
@@ -372,6 +401,7 @@ func TestConfig_ValidateEdgeCases(t *testing.T) {
 				Timeout  time.Duration `yaml:"timeout" json:"timeout" jsonschema:"default=30s,description=HTTP server timeout"`
 				PageSize int           `yaml:"page_size" json:"page_size" jsonschema:"default=50,minimum=1,description=Articles per page for pagination"`
 				BaseURL  string        `yaml:"base_url" json:"base_url" jsonschema:"default=http://localhost:8080,description=Base URL for RSS feeds and external links"`
+				HideRead bool          `yaml:"hide_read" json:"hide_read" jsonschema:"default=false,description=Hide articles from lists and feeds after they have been read"`
 			}{
 				Timeout:  time.Second,
 				PageSize: 0, // less than 1
@@ -395,6 +425,7 @@ func TestConfig_ValidateEdgeCases(t *testing.T) {
 				Timeout  time.Duration `yaml:"timeout" json:"timeout" jsonschema:"default=30s,description=HTTP server timeout"`
 				PageSize int           `yaml:"page_size" json:"page_size" jsonschema:"default=50,minimum=1,description=Articles per page for pagination"`
 				BaseURL  string        `yaml:"base_url" json:"base_url" jsonschema:"default=http://localhost:8080,description=Base URL for RSS feeds and external links"`
+				HideRead bool          `yaml:"hide_read" json:"hide_read" jsonschema:"default=false,description=Hide articles from lists and feeds after they have been read"`
 			}{
 				Timeout:  time.Second, // minimum valid value
 				PageSize: 1,           // minimum valid value
